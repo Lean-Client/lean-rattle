@@ -13,6 +13,6 @@ if [[ ${WITH_WIDE:-0} == 1 ]]; then
   extra=(-v "$PWD/build/lean-wide:/run/lean-wide:ro")
 fi
 test -x build/lean-native && test -x build/rattle-native || exit 1
-python3 -B tools/bench.py "$@" -- "${box[@]}" --cpuset-cpus="$cpu" --memory=1g --memory-swap=1g \
+python3 -B tools/bench.py "$@" -- "${box[@]}" --env LEAN_NUM_THREADS=1 --cpuset-cpus="$cpu" --memory=1g --memory-swap=1g \
   -v "$PWD/build/lean-native:/run/lean-native:ro" -v "$PWD/build/rattle-native:/run/rattle-native:ro" \
   "${extra[@]}" -v "$PWD/build/runner:/run/runner:ro" -i "$image" /usr/bin/nice -n 19 /run/runner

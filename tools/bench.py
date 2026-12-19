@@ -92,7 +92,7 @@ def main():
                   'tools/build-rattle.sh','tools/parity.py'])
     if 'wide' in ENGINES:
         files.extend(['lean/wide/build.sh','lean/wide/mul_div.c'])
-    meta = dict(host=next(line.split(':')[1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines()
+    meta = dict(lean_threads=1, host=next(line.split(':')[1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines()
                           if line.startswith('model name')), kernel=platform.release(), cpu=int(os.environ['BENCH_CPU']),
                 image=os.environ['BENCH_IMAGE_ID'], compiler=(BASE/'build/compiler.sha256').read_text().strip(),
                 rounds=args.rounds, passes=args.passes, python=platform.python_version(),
