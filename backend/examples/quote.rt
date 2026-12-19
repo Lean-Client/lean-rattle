@@ -1,0 +1,8 @@
+// Use the public AMM and Fair Launch module as a library.
+// Restrict the entry point to input-fee and output-fee swaps.
+mod kernels;
+
+pub fn run(v: [u64; 10]) -> [u64; 6] {
+    if v[0] != 3 && v[0] != 4 { return [0; 6]; }
+    kernels::run(v)
+}

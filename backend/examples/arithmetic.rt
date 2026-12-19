@@ -1,0 +1,36 @@
+// Instruction = [operation, a, b, ...]. Reply = [1, value, extra, 0, 0, 0].
+// This fixture deliberately exercises *this backend's* runtime checks.
+// Plain Rattle normally requires proofs of bounds and absence of overflow.
+// Do not execute the negative vectors with an unchecked native build.
+pub fn run(v: [u64; 10]) -> [u64; 6] {
+    let a = v[1];
+    let b = v[2];
+    match v[0] {
+        1 => {
+            // Sum the eight data words at or above threshold a, modulo 2^64.
+            let mut i = 2usize;
+            let mut sum = 0u64;
+            let mut count = 0u64;
+            while i < 10 {
+                let item = v[i];
+                if item >= a {
+                    sum = sum.wrapping_add(item);
+                    count = count + 1;
+                }
+                i = i + 1;
+            }
+            [1, sum, count, 0, 0, 0]
+        }
+        2 => [1, a.wrapping_add(b), 0, 0, 0, 0],
+        3 => [1, a.saturating_add(b), 0, 0, 0, 0],
+        // For 4 through 9 the backend rejects a failed check with Custom(2).
+        4 => [1, a + b, 0, 0, 0, 0],
+        5 => [1, a / b, a % b, 0, 0, 0],
+        6 => [1, v[a as usize], 0, 0, 0, 0],
+        7 => [1, (a as u8) as u64, 0, 0, 0, 0],
+        8 => [1, a - b, 0, 0, 0, 0],
+        9 => [1, a * b, 0, 0, 0, 0],
+        10 => if a < b { [1, a, b, 0, 0, 0] } else { [1, b, a, 0, 0, 0] },
+        _ => [0; 6],
+    }
+}

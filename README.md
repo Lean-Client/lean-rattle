@@ -2,11 +2,23 @@
 
 We ported 14 decisions from **Lean AMM v2**, **Fair Launch** and the **Lean Solana validator client** to Rattle. We measured what happens on a CPU, checked the results against the original client and tested which parts can run on Solana today.
 
-[Native measurements](results/NATIVE.md) · [Validator checks](validator/README.md) · [Solana compute units](sbf/RESULTS.md) · [Proofs](proof/README.md) · [Replay](REPLAY.md)
+[Rattle compiler](backend/README.md) · [Three-way sBPF results](backend/results/REPORT.md) · [Native measurements](results/NATIVE.md) · [Validator checks](validator/README.md) · [Solana compute units](sbf/RESULTS.md) · [Proofs](proof/README.md) · [Replay](REPLAY.md)
 
 **The most useful finding is how much one arithmetic helper matters.** An input-fee swap took 876 ns in our native Lean implementation, 148 ns after replacing one Lean helper with checked 128-bit C arithmetic, and 12.3 ns in Rattle. For an application that already uses Lean, profiling wide arithmetic is a practical first step before considering a rewrite.
 
-For the validator, Rattle is worth exploring for batches of already decoded transactions. For on-chain programs, the [pinned Rattle compiler](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#limitations) targets x86-64 Linux. Our Solana experiment uses a separate Rust compiler for the compatible source. No Rattle-generated binary ran on Solana.
+## Compile Rattle programs for Solana
+
+The new [experimental Solana backend](backend/README.md) takes Rattle's typed MIR through LLVM to produce a native sBPF v3 program. Our 18,104-byte ELF passed all 18,432 portable cases in LiteSVM. The [signed counter](backend/examples/counter.rt) demonstrates state updates. The [quote example](backend/examples/quote.rt) imports the AMM module and exposes only swaps.
+
+After [setup](backend/README.md#setup), run these commands from the repository root.
+
+```bash
+./rattle-sbf doctor
+./rattle-sbf build kernels.rt --emit-ir
+./rattle-sbf test backend/examples/counter.rt backend/examples/counter.txt --stateful
+```
+
+This out-of-tree compiler supports a subset of Rattle with one writable account. It does not yet handle CPI or token transfers. Its translation is unverified. Keep experiments local.
 
 ## What we ported
 
@@ -46,20 +58,20 @@ All three executables matched the independent reference on **18,432 rows**. The 
 
 ## What can run on Solana?
 
-We compiled the original protocol arithmetic through **lean-svm**. For the second program, Solana’s **rustc** compiled the same [kernels.rt](kernels.rt) file through a [small adapter](sbf/adapter.rs). Keeping the functions in the common language subset makes this possible. The two programs passed 1,840 paired LiteSVM cases three times each. Five additional malformed layouts failed as expected on each program.
+There are three independent build paths. Lean uses **lean-svm** on the original protocol arithmetic. Solana’s **rustc** compiles the shared [kernels.rt](kernels.rt) file through a [Rust adapter](sbf/adapter.rs). The new **Rattle MIR** path uses Rattle’s own frontend and our [LLVM backend](backend/lower.py), with no Rust translation of the source. All three passed 1,840 paired LiteSVM cases including 552 expected rejections.
 
-| Isolated instruction | Lean via lean-svm | Shared source via rustc |
-|---|---:|---:|
-| Wallet allowance | 133 CU | 273 CU |
-| Input-fee swap | 2,528 CU | 1,122 CU |
-| Output-fee swap | 2,047 CU | 1,111 CU |
-| Add liquidity | 4,456 CU | 1,855 CU |
-| Vault coverage | 71 CU | 131 CU |
-| Complete test program size | 13,576 bytes | 14,392 bytes |
+| Isolated instruction | Lean via lean-svm | Shared source via rustc | Rattle MIR via LLVM |
+|---|---:|---:|---:|
+| Wallet allowance | 133 CU | 273 CU | 270 CU |
+| Input-fee swap | 2,528 CU | 1,122 CU | 1,143 CU |
+| Output-fee swap | 2,047 CU | 1,111 CU | 1,142 CU |
+| Add liquidity | 4,456 CU | 1,855 CU | 1,825 CU |
+| Vault coverage | 71 CU | 131 CU | 142 CU |
+| Complete test program size | 13,576 bytes | 14,392 bytes | 18,104 bytes |
 
-Each median uses 64 successful inputs per operation. Lean consumed fewer median compute units on four of the ten instructions. The Rust path consumed fewer on six. The fee schedule is a useful warning about averages. Its Lean median was 229 CU, while the most expensive sampled input took 16,940 CU. These measurements include wrapper and result-account writes, and exclude token transfers and cross-program calls.
+Each median uses 64 successful inputs per operation. Rattle used fewer median CU than Lean on six of ten comparable operations and fewer than the shared Rust path on three. The Rattle ELF checks strict arithmetic and includes all four validator operations in addition to the ten economic calculations. The other programs include ten operations. All figures include the entry wrapper and exclude token transfers and cross-program calls.
 
-[All ten operations and ranges](sbf/RESULTS.md) · [Raw VM rows](results/sbf.tsv) · [Rebuild and replay](sbf/README.md)
+[Three-way results and ranges](backend/results/REPORT.md) · [Raw VM comparison](backend/results/comparison.tsv) · [Rattle replay](backend/BENCHMARK.md) · [Lean and Rust replay](sbf/README.md)
 
 ## What is proved?
 
@@ -69,6 +81,6 @@ The proofs apply to standalone mathematical models. Connecting them to the execu
 
 ## Reproduce it
 
-The [replay guide](REPLAY.md) lists the exact toolchains, compiler provenance, hashes and commands. Once dependencies are available, every experiment runs offline without a wallet or cluster connection. To regenerate the native chart from the published data alone, run `python3 -B tools/summarize.py results`.
+The [Solana backend guide](backend/README.md) covers the compiler and VM. The [CPU replay guide](REPLAY.md) lists the exact toolchains, compiler provenance, hashes and commands. Once dependencies are available, every experiment runs offline without a wallet or cluster connection. To regenerate the native chart from the published data alone, run `python3 -B tools/summarize.py results`.
 
 The implementations adapt the pinned rules linked above for this benchmark. Source notices include the [validator MIT license](notices/validator-MIT.txt) and the [Lean AMM license](notices/lean-amm-LICENSE.txt) and [notice](notices/lean-amm-NOTICE.txt).

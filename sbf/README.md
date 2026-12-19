@@ -1,6 +1,6 @@
 # Solana instruction comparison
 
-[Measured results](RESULTS.md) · [Operation definitions](../PROTOCOL.md)
+[Native Rattle follow-up](../backend/README.md) · [Three-way results](../backend/results/REPORT.md) · [Measured results](RESULTS.md) · [Operation definitions](../PROTOCOL.md)
 
 Can the same ten economic decisions execute on a local Solana VM? Both programs run in LiteSVM. The Lean path compiles original arithmetic with lean-svm. The second path compiles the Rust-compatible portions of [kernels.rt](../kernels.rt) with **Solana’s Rust compiler**. This experiment gives no native Rattle sBPF result. It measures the cost of these two specific implementations, including their wrappers.
 

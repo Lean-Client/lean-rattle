@@ -1,0 +1,19 @@
+{
+  "target": "sbpfv3",
+  "entry": "run",
+  "abi": {
+    "inputs": 10,
+    "outputs": 6,
+    "signer": false,
+    "stateful": false
+  },
+  "functions": 23,
+  "bytes": 18104,
+  "sha256": "edd7674f7a6a92f77e28415ce7601cb577e14e04a895cc86a3570e14578a4fdc",
+  "source_sha256": "49dab6897f311bd1c7f1058bd8d627678e5af277a397a1f28be6e712299609b8",
+  "modules": {},
+  "runtime_sha256": "6d5a1626e116fda2b63673a9e970216c60f32396193854a519caa7db22080338",
+  "mir_sha256": "4dbb7920432ad480ada84a9bf935eb9e4479fcf82ef3c5f99e6b1a76e51034d6",
+  "llvm_sha256": "665eb49951bd691083ff156c5198246b1f8299832a5f1f64067f1c99abf943c0",
+  "compiler_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+}

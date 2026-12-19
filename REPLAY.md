@@ -46,7 +46,8 @@ The [two-engine run](results/pair/NATIVE.md) used the harness at [a1256a9](https
 
 * [Validator replay](validator/README.md) compiles the actual pinned client definitions and checks selected cases offline.
 * [Proof replay](proof/README.md) uses Lean and a separate AnTT compiler built from the same Anthropic source revision. The measured AnTT build used the pinned nightly-2026-08-15 Rust toolchain and `CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 cargo build --release --locked -j2 -p antt` from the upstream `antt/` subdirectory.
-* [Solana replay](sbf/README.md) uses lean-svm, Solana platform-tools and LiteSVM. The generated `sbf/build/results.tsv` can also be compared to the [published rows](results/sbf.tsv) with `cmp sbf/build/results.tsv results/sbf.tsv`.
+* [Rattle sBPF replay](backend/BENCHMARK.md) uses the new [MIR backend](backend/README.md) and its independent VM runner.
+* [Lean and Rust replay](sbf/README.md) uses lean-svm, Solana platform-tools and LiteSVM. The generated `sbf/build/results.tsv` can also be compared to the [published rows](results/sbf.tsv) with `cmp sbf/build/results.tsv results/sbf.tsv`.
 
 To check the stored source hashes, fixture hashes, all three native reports and Solana medians using only Python, run the following at the published revision. This checks consistency of the stored data. Re-executing the programs requires the corresponding toolchains.
 

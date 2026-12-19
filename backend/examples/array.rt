@@ -1,0 +1,21 @@
+// Mutable local array, direct helper calls, early exits and loop control.
+fn marker() {}
+
+fn collect(v: [u64; 5]) -> [u64; 3] {
+    let mut out = [1u64, 0, 0];
+    let mut i = 0usize;
+    while i < 5 {
+        let x = v[i];
+        i = i + 1;
+        if x == 0 { continue; }
+        if x == 999 { break; }
+        let j = 1 + (x as usize % 2);
+        out[j] = out[j] + x;
+    }
+    out
+}
+
+pub fn run(v: [u64; 5]) -> [u64; 3] {
+    marker();
+    collect(v)
+}

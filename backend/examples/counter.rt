@@ -1,0 +1,11 @@
+// The one writable, program-owned counter account must sign. A fresh
+// account has two zero words. A successful instruction stores [1, count].
+// Instruction words are the expected prior count and an unsigned increment.
+pub fn run(v: [u64; 2], state: [u64; 2]) -> [u64; 2] {
+    let version = state[0];
+    let count = state[1];
+    if version > 1 || (version == 0 && count != 0) { return [0; 2]; }
+    if v[0] != count { return [0; 2]; }
+    if v[1] > 18446744073709551615u64 - count { return [0; 2]; }
+    [1, count + v[1]]
+}

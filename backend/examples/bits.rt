@@ -1,0 +1,23 @@
+// Shift counts must be checked in their original type before any conversion.
+fn narrow(a: u64, b: u64) -> u64 {
+    ((a as u8) << b) as u64
+}
+
+pub fn run(v: [u64; 3]) -> [u64; 2] {
+    let a = v[1];
+    let b = v[2];
+    let answer = match v[0] {
+        1 => narrow(a, b),
+        2 => a >> (b as u8),
+        3 => a.wrapping_shl(b as u32),
+        4 => a.wrapping_shr(b as u32),
+        5 => a.saturating_sub(b),
+        6 => a.saturating_mul(b),
+        7 => a.wrapping_sub(b),
+        8 => a.wrapping_mul(b),
+        9 => (a & b) ^ (!a | b),
+        10 => ((a as u128) << b) as u64,
+        _ => { return [0, 0]; }
+    };
+    [1, answer]
+}
