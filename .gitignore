@@ -1,0 +1,9 @@
+/build/
+/.local/
+/target/
+**/target/
+__pycache__/
+*.olean
+*.ilean
+*.o
+.env*
