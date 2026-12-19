@@ -1,0 +1,256 @@
+// Integer decision kernels extracted from Lean AMM v2 and Lean Fair Launch.
+// This module deliberately uses the subset shared by Rattle and Rust.
+// A row is [status, result0, ..., result4]. Zero status means rejection.
+
+const BAD: [u64; 6] = [0; 6];
+const MAX: u64 = 18446744073709551615;
+const BILLION: u64 = 1000000000;
+const MAX_RATE: u64 = 890000000;
+const SCALE: u64 = 1000000000000000000;
+
+fn lower(a: u64, b: u64) -> u64 {
+    if a < b { a } else { b }
+}
+
+fn wide(a: u64, b: u64) -> u128 {
+    (a as u128) * (b as u128)
+}
+
+// Internal ratios here are bounded by one, or the caller has checked
+// the quotient fits. Use widened products before the first division.
+fn floor_mul(a: u64, b: u64, denominator: u64) -> u64 {
+    (wide(a, b) / (denominator as u128)) as u64
+}
+
+fn ceil_mul(a: u64, b: u64, denominator: u64) -> u64 {
+    let d = denominator as u128;
+    ((wide(a, b) + d - 1) / d) as u64
+}
+
+fn allowance(soft: u64, raised: u64, bps: u64, prior: u64, amount: u64) -> [u64; 6] {
+    if soft < 10000000 || bps == 0 || bps > 10000 { return BAD; }
+    let basis = if raised > soft { raised } else { soft };
+    let cap = floor_mul(basis, bps, 10000);
+    let left = cap - lower(prior, cap);
+    [1, cap, left, if amount <= left { 1 } else { 0 }, 0, 0]
+}
+
+fn claim(deposit: u64, total: u64, accepted: u64, purchased: u64) -> [u64; 6] {
+    if total == 0 || deposit > total || accepted > total { return BAD; }
+    let tokens = floor_mul(deposit, purchased, total);
+    let excess = floor_mul(deposit, total - accepted, total);
+    [1, tokens, excess, 0, 0, 0]
+}
+
+fn protocol_rate(fee: u64) -> u64 {
+    if fee < 5000000 { fee / 2 }
+    else if fee <= 10000000 { 2500000 }
+    else { 2500000 + (fee - 10000000) / 10 }
+}
+
+fn swap(v: [u64; 10], charge_input: bool) -> [u64; 6] {
+    let real_in = v[1];
+    let real_out = v[2];
+    let net = v[5];
+    let rate = v[6];
+    let compound = v[7];
+    if rate < 500000 || rate > MAX_RATE || compound > 10000 { return BAD; }
+    if v[3] > MAX - real_in || v[4] > MAX - real_out { return BAD; }
+    let effective_in = real_in + v[3];
+    let effective_out = real_out + v[4];
+    if effective_in == 0 || effective_out == 0 { return BAD; }
+
+    // An output fee is deducted after computing the raw curve output.
+    let charged = if charge_input { ceil_mul(net, rate, BILLION) } else { 0 };
+    if charged >= net { return BAD; }
+    let paid_in = net - charged;
+    if paid_in > MAX - effective_in { return BAD; }
+    let gross_out = floor_mul(paid_in, effective_out, effective_in + paid_in);
+    if gross_out == 0 || gross_out >= real_out { return BAD; }
+    let basis = if charge_input { net } else { gross_out };
+    let fee = if charge_input { charged } else { ceil_mul(basis, rate, BILLION) };
+    let protocol = ceil_mul(basis, protocol_rate(rate), BILLION);
+    if fee >= basis || protocol > fee { return BAD; }
+    let lp = fee - protocol;
+    let retained = floor_mul(lp, compound, 10000);
+    let in_credit = if charge_input { paid_in + retained } else { paid_in };
+    if in_credit > MAX - real_in { return BAD; }
+    let new_out = if charge_input { real_out - gross_out } else { real_out - gross_out + retained };
+    let payout = if charge_input { gross_out } else { gross_out - fee };
+    [1, payout, real_in + in_credit, new_out, lp - retained, protocol]
+}
+
+fn shares(deposit: u64, liq: u64, reserve: u64) -> u128 {
+    if reserve == 0 { MAX as u128 } else { wide(deposit, liq) / (reserve as u128) }
+}
+
+fn add_liquidity(v: [u64; 10]) -> [u64; 6] {
+    let liq = v[5];
+    if liq == 0 || (v[3] == 0 && v[4] == 0) { return BAD; }
+    let a = shares(v[1], liq, v[3]);
+    let b = shares(v[2], liq, v[4]);
+    if a > MAX as u128 || b > MAX as u128 { return BAD; }
+    let delta = lower(a as u64, b as u64);
+    if delta == 0 || delta < v[6] { return BAD; }
+    let cost_a = ceil_mul(delta, v[3], liq);
+    let cost_b = ceil_mul(delta, v[4], liq);
+    if cost_a > v[1] || cost_b > v[2] { return BAD; }
+    [1, delta, cost_a, cost_b, 0, 0]
+}
+
+fn remove_liquidity(v: [u64; 10]) -> [u64; 6] {
+    if v[1] == 0 || v[1] > v[4] { return BAD; }
+    let a = floor_mul(v[1], v[2], v[4]);
+    let b = floor_mul(v[1], v[3], v[4]);
+    if a < v[5] || b < v[6] { return BAD; }
+    [1, a, b, 0, 0, 0]
+}
+
+// Frozen fixture terms. Protocol and creator fees round independently.
+fn pump_cost(sol: u64) -> u64 {
+    sol + ceil_mul(sol, 195, 10000) + ceil_mul(sol, 30, 10000)
+}
+
+fn pump(raised: u64, hard: u64) -> [u64; 6] {
+    if raised < 10000000 || hard < 10000000 || hard > 91492610144 { return BAD; }
+    let vt = 1073000000000000u64;
+    let vs = 30000000000u64;
+    let budget = lower(raised, hard);
+    let net = budget - budget / 20;
+    let raw = floor_mul(net, 10000, 10225);
+    let one = if pump_cost(raw) <= net { raw } else { raw - 1 };
+    let q = if pump_cost(one) <= net { one } else { one - 1 };
+    let bought = lower(793100000000000, ceil_mul(q, vt, vs + q) - 1);
+    let spent = pump_cost(floor_mul(vs, bought, vt - bought) + 1);
+    if spent > net || net - spent > 2 { return BAD; }
+    let used = lower(budget, spent + spent / 19);
+    if used - used / 20 != spent { return BAD; }
+    [1, bought, used, used / 20, spent, raised - used]
+}
+
+fn decay(mut factor: u64, mut count: u64) -> u64 {
+    let mut acc = SCALE;
+    while count > 0 {
+        if count % 2 == 1 { acc = floor_mul(acc, factor, SCALE); }
+        factor = floor_mul(factor, factor, SCALE);
+        count = count / 2;
+    }
+    acc
+}
+
+fn schedule(v: [u64; 10]) -> [u64; 6] {
+    let mode = v[1];
+    let cliff = v[2];
+    let periods = v[3];
+    let freq = v[4];
+    let cut = v[5];
+    if mode > 2 || cliff < 500000 || cliff > MAX_RATE || periods > 65535 { return BAD; }
+    if v[8] > 16777215 || v[9] > 16777215 { return BAD; }
+    if mode == 1 && wide(periods, cut) > cliff as u128 { return BAD; }
+    if mode == 2 && cut > 10000 { return BAD; }
+    let base = if mode == 0 || freq == 0 { cliff } else {
+        let k = if v[7] < v[6] { periods } else { lower(periods, (v[7] - v[6]) / freq) };
+        if mode == 1 { cliff - k * cut } else {
+            let f = decay((10000 - cut) * 100000000000000, k);
+            floor_mul(cliff, f, SCALE)
+        }
+    };
+    let variable = ceil_mul(v[8] * v[8], v[9], 100000000000);
+    let rate = lower(base + variable, MAX_RATE);
+    [1, base, variable, rate, protocol_rate(rate), 0]
+}
+
+fn released(v: [u64; 10]) -> [u64; 6] {
+    if v[6] < v[1] { return [1, 0, 0, 0, 0, 0]; }
+    let k = if v[2] == 0 { v[5] } else { lower(v[5], (v[6] - v[1]) / v[2]) };
+    let extra = wide(k, v[4]);
+    if extra > (MAX - v[3]) as u128 { return BAD; }
+    [1, v[3] + extra as u64, 0, 0, 0, 0]
+}
+
+fn coverage(v: [u64; 10]) -> [u64; 6] {
+    let a = (v[2] as u128) + (v[3] as u128) + (v[4] as u128);
+    let b = (v[6] as u128) + (v[7] as u128) + (v[8] as u128);
+    if a > v[1] as u128 || b > v[5] as u128 { return BAD; }
+    [1, v[1] - a as u64, v[5] - b as u64, 0, 0, 0]
+}
+
+// Validator-side decisions. These consume previously decoded counts.
+// The collector, networking, instruction decoder and account store are outside this interface.
+fn rent_transition(v: [u64; 10]) -> [u64; 6] {
+    if v[2] > 10485760 || v[4] > 10485760 || v[5] > 4294967295 || v[6] == 0 || v[6] > 2 {
+        return BAD;
+    }
+    let rate = v[5] * v[6];
+    let old_min = (v[2] + 128) * rate;
+    let new_min = (v[4] + 128) * rate;
+    let keep_paying = v[1] > 0 && v[1] < old_min && v[2] == v[4] && v[3] <= v[1];
+    let allowed = v[3] == 0 || v[3] >= new_min || keep_paying;
+    [1, old_min, new_min, if allowed { 1 } else { 0 }, 0, 0]
+}
+
+// Message v1 carries an absolute priority fee. The older path converts
+// micro-lamports per CU and preserves Bank's word-width rounding step.
+fn budget_fee(v: [u64; 10]) -> [u64; 6] {
+    if v[1] > 1 || v[2] > 4294967295 || v[3] > 4294967295 || (v[1] == 0 && v[3] == 0) {
+        return BAD;
+    }
+    if v[4] < 32768 || v[4] > 262144 || v[4] % 1024 != 0 || v[6] == 0 || v[6] > 65535 {
+        return BAD;
+    }
+    let limit = lower(v[2], 1400000);
+    let loaded = lower(v[3], 67108864);
+    let priority = if v[1] == 1 { v[5] }
+        else if v[5] > MAX / 1400000 { MAX }
+        else { (v[5] * limit).wrapping_add(999999) / 1000000 };
+    let signatures = v[6] * 5000;
+    let fee = if priority > MAX - signatures { MAX } else { priority + signatures };
+    [1, limit, loaded, priority, fee, 0]
+}
+
+fn leader_priority(v: [u64; 10]) -> [u64; 6] {
+    if v[1] == 0 || v[1] > 12 || v[2] > 16320 || v[3] > 16320 || v[4] > 16320
+        || v[5] > 64 || v[7] > 1400000 || v[8] > 67108864 {
+        return BAD;
+    }
+    let checks = v[1] * 720 + v[2] * 2400 + v[3] * 6690 + v[4] * 4800;
+    let pages = if v[8] == 0 { 1 } else { (v[8] + 32767) / 32768 };
+    let cost = checks + v[5] * 300 + lower(v[6], 65535) / 4 + v[7] + pages * 8;
+    let signed = v[1] + v[2] + v[3] + v[4];
+    let reward = lower(v[9].wrapping_add(2500 * signed), 1099511627775);
+    [1, cost, reward * 1000000 / (cost + 1), 0, 0, 0]
+}
+
+// Every written account is charged the same cost. Checking the busiest
+// one after the lookup has the same decision as checking all of them.
+fn block_capacity(v: [u64; 10]) -> [u64; 6] {
+    if v[1] > 50000000 || v[2] > 50000000 || v[3] > 20000000
+        || v[4] > 4294967295 || v[5] > 4294967295 {
+        return BAD;
+    }
+    let units = v[1] + v[4];
+    let bytes = v[2] + v[5];
+    let hot = v[3] + v[4];
+    let fits = units <= 50000000 && bytes <= 50000000 && hot <= 20000000;
+    [1, if fits { 1 } else { 0 }, units, bytes, hot, 0]
+}
+
+pub fn run(v: [u64; 10]) -> [u64; 6] {
+    match v[0] {
+        1 => allowance(v[1], v[2], v[3], v[4], v[5]),
+        2 => claim(v[1], v[2], v[3], v[4]),
+        3 => swap(v, true),
+        4 => swap(v, false),
+        5 => add_liquidity(v),
+        6 => remove_liquidity(v),
+        7 => pump(v[1], v[2]),
+        8 => schedule(v),
+        9 => released(v),
+        10 => coverage(v),
+        11 => rent_transition(v),
+        12 => budget_fee(v),
+        13 => leader_priority(v),
+        14 => block_capacity(v),
+        _ => BAD,
+    }
+}
