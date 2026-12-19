@@ -355,7 +355,7 @@ class Emitter:
         return '\n'.join([header,'entry:',*self.allocas,*self.lines,'reject:','  ret i1 false','}'])
 
 
-def lower(funcs, entry='run', signer=False, stateful=False):
+def lower(funcs, entry='run', signer=False, stateful=False, accounts=1):
     matches = [f for f in funcs.values() if f.name == 'program::' + entry]
     require(len(matches) == 1, f'expected a unique program::{entry}')
     root = matches[0]
@@ -364,7 +364,7 @@ def lower(funcs, entry='run', signer=False, stateful=False):
             all(isinstance(t, Array) and t.element == 'u64' for t in (*root.params, root.result))
             and (not stateful or root.params[1] == root.result), 'entry must be ' + expected)
     inputs, outputs = root.params[0].count, root.result.count
-    adapter = abi.emit(inputs, outputs, signer, stateful)
+    adapter = abi.emit(inputs, outputs, signer, stateful, accounts)
     decls, compiled, active = set(), {}, set()
 
     def visit(id_):

@@ -23,7 +23,7 @@ def sha(data):
 
 def options():
     p = argparse.ArgumentParser(prog='rattle-sbf', description=__doc__)
-    p.add_argument('--version', action='version', version='rattle-sbf 0.1.0 (experimental, sbpfv3)')
+    p.add_argument('--version', action='version', version='rattle-sbf 0.2.0 (experimental, sbpfv3)')
     sub = p.add_subparsers(dest='cmd', required=True)
     sub.add_parser('doctor', help='check offline prerequisites')
     for command, purpose in [('check', 'typecheck and lower to LLVM IR'),
@@ -36,6 +36,8 @@ def options():
         c.add_argument('--entry', default='run', help='function in this crate (default run)')
         c.add_argument('--signer', action='store_true', help='require the result account to sign')
         c.add_argument('--stateful', action='store_true', help='pass existing state as the second argument and require signing')
+        c.add_argument('--accounts', type=int, choices=(1, 2), default=1,
+                       help='use 2 for equally sized signed state accounts (implies --stateful)')
         c.add_argument('--emit-ir', action='store_true', help='also write .mir and .ll alongside output')
         c.add_argument('-o', '--output', type=Path, help='output .so (default build/<source>.so)')
         if command == 'test':
@@ -66,7 +68,8 @@ def command(args):
         data = args.image.read_bytes()
         print(json.dumps(dict(target='sbpfv3', bytes=len(data), sha256=sha(data)), indent=2))
         return
-    signer = args.signer or args.stateful
+    stateful = args.stateful or args.accounts == 2
+    signer = args.signer or stateful
     src = args.source
     if src.suffix != '.rt' or not src.is_file() or src.stat().st_size > 1024**2:
         raise ValueError('expected one .rt source file of at most 1 MiB')
@@ -96,10 +99,12 @@ def command(args):
         if len(mir) > 8*1024**2:
             raise ValueError('MIR exceeds 8 MiB')
         functions = decode(unpack(mir))
-        module = lower(functions, args.entry, signer, args.stateful)
+        module = lower(functions, args.entry, signer, stateful, args.accounts)
         llvm = module.ir.encode()
         layout = dict(inputs=module.inputs, outputs=module.outputs,
-                      signer=signer, stateful=args.stateful)
+                      signer=signer, stateful=stateful)
+        if args.accounts == 2:
+            layout["accounts"] = 2
         if args.cmd != 'check':
             (work/'program.ll').write_bytes(llvm)
             subprocess.run([HERE/'link/build.sh', work/'program.ll', work/'program.so'],
@@ -109,8 +114,10 @@ def command(args):
                 vm = [HERE/'vm/run.sh', work/'program.so', str(module.inputs), str(module.outputs)]
                 if signer:
                     vm.append('--signer')
-                if args.stateful:
+                if stateful:
                     vm.append('--stateful')
+                if args.accounts == 2:
+                    vm.extend(['--accounts','2'])
                 if args.fixtures == '-':
                     subprocess.run(vm, check=True)
                 else:
@@ -131,7 +138,7 @@ def command(args):
             save(dest.with_suffix('.mir'), mir)
             save(dest.with_suffix('.ll'), llvm)
         print(f'{module.functions} functions, {module.inputs} input and {module.outputs} output words, '
-              f'signer={signer}, stateful={args.stateful}', file=sys.stderr)
+              f'signer={signer}, stateful={stateful}, accounts={args.accounts}', file=sys.stderr)
 
 
 if __name__ == '__main__':

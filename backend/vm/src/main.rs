@@ -13,7 +13,7 @@ use solana_transaction_error::TransactionError;
 use std::io::{self, BufRead};
 
 const USAGE: &str =
-    "usage: backend/vm/run.sh PROGRAM.so INPUT_COUNT OUTPUT_COUNT [--signer [--stateful]] < fixtures.txt";
+    "usage: backend/vm/run.sh PROGRAM.so INPUT_COUNT OUTPUT_COUNT [--signer [--stateful [--accounts 2]]] < fixtures.txt";
 
 fn bytes(row: &[u64]) -> Vec<u8> {
     row.iter().flat_map(|v| v.to_le_bytes()).collect()
@@ -27,33 +27,33 @@ struct Harness {
     vm: LiteSVM,
     program: Address,
     payer: Keypair,
-    result: Keypair,
+    results: Vec<Keypair>,
     original: Account,
     signer: bool,
 }
 
 impl Harness {
-    fn new(path: &str, outputs: usize, signer: bool) -> Self {
+    fn new(path: &str, outputs: usize, signer: bool, accounts: usize) -> Self {
         let program = Address::new_unique();
         let payer = Keypair::new();
-        let result = Keypair::new();
+        let results: Vec<_> = (0..accounts).map(|_| Keypair::new()).collect();
+        let account_bytes = 8 * (outputs / accounts);
         let mut vm = LiteSVM::new();
         vm.add_program(program, &std::fs::read(path).expect("cannot read the ELF"))
             .expect("LiteSVM program loading failed");
         vm.airdrop(&payer.pubkey(), 1_000_000_000).unwrap();
         let original = Account {
-            lamports: vm.minimum_balance_for_rent_exemption(8 * outputs),
-            data: vec![0xa5; 8 * outputs],
+            lamports: vm.minimum_balance_for_rent_exemption(account_bytes),
+            data: vec![0xa5; account_bytes],
             owner: program,
             rent_epoch: u64::MAX, // rent-exempt fixture
             ..Default::default()
         };
-        vm.set_account(result.pubkey(), original.clone()).unwrap();
         Self {
             vm,
             program,
             payer,
-            result,
+            results,
             original,
             signer,
         }
@@ -62,64 +62,102 @@ impl Harness {
     fn instruction(&self, data: Vec<u8>) -> Instruction {
         Instruction {
             program_id: self.program,
-            accounts: vec![AccountMeta::new(self.result.pubkey(), self.signer)],
+            accounts: self
+                .results
+                .iter()
+                .map(|key| AccountMeta::new(key.pubkey(), self.signer))
+                .collect(),
             data,
         }
     }
 
     fn signed(&self, ix: Instruction) -> Transaction {
-        let sign_result = ix.accounts.iter().any(|a| a.is_signer);
+        // Only include keys actually requested by the instruction. This also
+        // handles deduplicated accounts and intentionally omitted signatures.
+        let mut keys = vec![&self.payer];
+        for key in &self.results {
+            if ix
+                .accounts
+                .iter()
+                .any(|a| a.is_signer && a.pubkey == key.pubkey())
+            {
+                keys.push(key);
+            }
+        }
         let msg = Message::new(&[ix], Some(&self.payer.pubkey()));
-        let hash = self.vm.latest_blockhash();
-        if sign_result {
-            Transaction::new(&[&self.payer, &self.result], msg, hash)
-        } else {
-            Transaction::new(&[&self.payer], msg, hash)
+        Transaction::new(&keys, msg, self.vm.latest_blockhash())
+    }
+
+    fn seeded(&self, accounts: &[Account]) -> LiteSVM {
+        assert_eq!(accounts.len(), self.results.len());
+        let mut trial = self.vm.clone();
+        for (key, acc) in self.results.iter().zip(accounts) {
+            trial.set_account(key.pubkey(), acc.clone()).unwrap();
+        }
+        trial
+    }
+
+    fn verify(&self, trial: &LiteSVM, expected: &[Account], case: &str) {
+        assert_eq!(expected.len(), self.results.len());
+        for (idx, (key, acc)) in self.results.iter().zip(expected).enumerate() {
+            let actual = trial
+                .get_account(&key.pubkey())
+                .expect("missing result account");
+            assert_eq!(
+                actual.data.len(),
+                acc.data.len(),
+                "case {case}: account {idx} length"
+            );
+            assert_eq!(
+                &actual, acc,
+                "case {case}: account {idx} output or metadata mismatch"
+            );
         }
     }
 
+    fn bad_layout(&self, label: &str, ix: Instruction, before: &[Account]) {
+        let mut trial = self.seeded(before);
+        let failure = trial
+            .send_transaction(self.signed(ix))
+            .expect_err("malformed envelope accepted");
+        assert_eq!(
+            failure.err,
+            rejected(1),
+            "{label}: wrong envelope rejection"
+        );
+        self.verify(&trial, before, label);
+    }
+
     fn test_row(&self, case: &str, args: &[u64], prior: &[u64], expected: &[u64]) -> Option<u64> {
-        let tx = self.signed(self.instruction(bytes(args)));
-        let success = expected[0] != 0;
-        let mut before = self.original.clone();
+        let ix = self.instruction(bytes(args));
+        let width = expected.len() / self.results.len();
+        let success = expected.chunks_exact(width).all(|part| part[0] != 0);
+        assert!(
+            success || expected.iter().all(|&x| x == 0),
+            "case {case}: require a status on each output or an all-zero rejection"
+        );
+        let mut before = vec![self.original.clone(); self.results.len()];
         if !prior.is_empty() {
-            before.data = bytes(prior);
-            // Check that a missing result signature fails for these exact
-            // instructions and previously stored bytes, including valid updates.
-            let mut unsigned = self.vm.clone();
-            unsigned
-                .set_account(self.result.pubkey(), before.clone())
-                .unwrap();
-            let mut ix = self.instruction(bytes(args));
-            ix.accounts[0].is_signer = false;
-            let err = unsigned
-                .send_transaction(self.signed(ix))
-                .expect_err("stateful operation accepted without result signer")
-                .err;
-            assert_eq!(err, rejected(1), "case {case}: unsigned state update");
-            assert_eq!(
-                unsigned.get_account(&self.result.pubkey()).unwrap(),
-                before,
-                "case {case}: missing rollback after unsigned update"
-            );
+            for (acc, words) in before.iter_mut().zip(prior.chunks_exact(width)) {
+                acc.data = bytes(words);
+            }
+            // Try this exact state and operation once without each signer.
+            for idx in 0..self.results.len() {
+                let mut unsigned = ix.clone();
+                unsigned.accounts[idx].is_signer = false;
+                self.bad_layout(&format!("{case}: missing signer {idx}"), unsigned, &before);
+            }
         }
         let mut after = before.clone();
         if success {
-            after.data = bytes(expected);
-        } else {
-            assert!(
-                expected.iter().all(|&x| x == 0),
-                "case {case}: rejected fixture must be entirely zero"
-            );
+            for (acc, words) in after.iter_mut().zip(expected.chunks_exact(width)) {
+                acc.data = bytes(words);
+            }
         }
+        let tx = self.signed(ix);
         let mut units = None;
         for _ in 0..3 {
-            let mut trial = self.vm.clone();
-            if !prior.is_empty() {
-                trial
-                    .set_account(self.result.pubkey(), before.clone())
-                    .unwrap();
-            }
+            let mut trial = self.seeded(&before);
             let outcome = trial.send_transaction(tx.clone());
             let consumed = if success {
                 outcome
@@ -136,16 +174,7 @@ impl Harness {
                 consumed,
                 "case {case}: unstable CU"
             );
-            let actual = trial.get_account(&self.result.pubkey()).unwrap();
-            assert_eq!(
-                actual.data.len(),
-                after.data.len(),
-                "case {case}: result length"
-            );
-            assert_eq!(
-                actual, after,
-                "case {case}: output or account state mismatch"
-            );
+            self.verify(&trial, &after, case);
         }
         if success {
             units
@@ -155,50 +184,61 @@ impl Harness {
     }
 
     fn malformed(&self, inputs: usize) {
-        // A well-formed but unsuccessful operation would return code 2. Require
-        // code 1 so a bad envelope cannot slip through to the arithmetic.
-        for mutation in 0..(7 + usize::from(self.signer)) {
-            let mut trial = self.vm.clone();
-            let mut ix = self.instruction(vec![0; 8 * inputs]);
-            let mut acc = self.original.clone();
-            match mutation {
-                0 => ix.accounts.clear(),
-                1 => ix.accounts.push(ix.accounts[0].clone()),
-                2 => ix.accounts[0].is_writable = false,
-                3 => ix.data.truncate(ix.data.len() - 1),
-                4 => ix.data.push(0),
-                5 => acc.data.truncate(acc.data.len() - 1),
-                6 => acc.owner = Address::new_unique(),
-                7 => ix.accounts[0].is_signer = false,
-                _ => unreachable!(),
+        let accounts = vec![self.original.clone(); self.results.len()];
+        let valid = self.instruction(vec![0; 8 * inputs]);
+        let mut no_accounts = valid.clone();
+        no_accounts.accounts.clear();
+        self.bad_layout("empty accounts", no_accounts, &accounts);
+        let mut extra = valid.clone();
+        extra.accounts.push(valid.accounts[0].clone());
+        self.bad_layout("extra account", extra, &accounts);
+        let mut short = valid.clone();
+        short.data.pop();
+        self.bad_layout("short input", short, &accounts);
+        let mut long = valid.clone();
+        long.data.push(0);
+        self.bad_layout("long input", long, &accounts);
+        if accounts.len() == 2 {
+            let mut missing = valid.clone();
+            missing.accounts.pop();
+            self.bad_layout("missing account", missing, &accounts);
+            let mut duplicate = valid.clone();
+            duplicate.accounts[1] = valid.accounts[0].clone();
+            self.bad_layout("duplicate result", duplicate, &accounts);
+        }
+        for idx in 0..accounts.len() {
+            let mut read_only = valid.clone();
+            read_only.accounts[idx].is_writable = false;
+            self.bad_layout(&format!("read-only account {idx}"), read_only, &accounts);
+            let mut short = accounts.clone();
+            short[idx].data.pop();
+            self.bad_layout(&format!("short account {idx}"), valid.clone(), &short);
+            let mut foreign = accounts.clone();
+            foreign[idx].owner = Address::new_unique();
+            self.bad_layout(&format!("wrong owner {idx}"), valid.clone(), &foreign);
+            if self.signer {
+                let mut unsigned = valid.clone();
+                unsigned.accounts[idx].is_signer = false;
+                self.bad_layout(&format!("missing signer {idx}"), unsigned, &accounts);
             }
-            trial
-                .set_account(self.result.pubkey(), acc.clone())
-                .unwrap();
-            let tx = self.signed(ix);
-            let failure = trial
-                .send_transaction(tx)
-                .expect_err("malformed envelope accepted");
-            assert_eq!(
-                failure.err,
-                rejected(1),
-                "malformed envelope {mutation}: wrong rejection"
-            );
-            assert_eq!(
-                trial.get_account(&self.result.pubkey()).unwrap(),
-                acc,
-                "malformed envelope {mutation}: missing rollback"
-            );
         }
     }
 }
 
 fn main() {
     let argv: Vec<_> = std::env::args().skip(1).collect();
-    let (signer, stateful) = match argv.as_slice() {
-        [_, _, _] => (false, false),
-        [_, _, _, flag] if flag == "--signer" => (true, false),
-        [_, _, _, flag, state] if flag == "--signer" && state == "--stateful" => (true, true),
+    let (signer, stateful, accounts) = match argv.as_slice() {
+        [_, _, _] => (false, false, 1),
+        [_, _, _, flag] if flag == "--signer" => (true, false, 1),
+        [_, _, _, flag, state] if flag == "--signer" && state == "--stateful" => (true, true, 1),
+        [_, _, _, flag, state, option, n]
+            if flag == "--signer"
+                && state == "--stateful"
+                && option == "--accounts"
+                && n == "2" =>
+        {
+            (true, true, 2)
+        }
         _ => {
             eprintln!("{USAGE}");
             std::process::exit(2);
@@ -211,8 +251,13 @@ fn main() {
     };
     let inputs = count(&argv[1]);
     let outputs = count(&argv[2]);
+    assert_eq!(
+        outputs % accounts,
+        0,
+        "output count must split equally between accounts"
+    );
     let prior_words = if stateful { outputs } else { 0 };
-    let h = Harness::new(&argv[0], outputs, signer);
+    let h = Harness::new(&argv[0], outputs, signer, accounts);
     h.malformed(inputs);
     println!("op\tcase\taccepted\tcu");
     let mut rows = 0;

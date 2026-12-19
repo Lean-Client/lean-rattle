@@ -22,6 +22,16 @@ for demo in counter array quote; do
   ./rattle-sbf test "backend/examples/$demo.rt" "backend/examples/$demo.txt" \
     "${extra[@]}" -o "$out/$demo.so" > "$out/$demo.tsv"
 done
+./rattle-sbf test backend/examples/arcade.rt backend/examples/arcade.txt --accounts 2 \
+  -o "$out/arcade.so" > "$out/arcade.tsv"
+./rattle-sbf test backend/tests/split.rt backend/tests/split.txt --accounts 2 \
+  -o "$out/split.so" > "$out/split.tsv"
+python3 -B arcade/render.py --check
+python3 -B arcade/benchmarks.py --check
+backend/vm/run.sh "$out/arcade.so" 3 4 --signer --stateful --accounts 2 \
+  < arcade/moves.txt > "$out/moves.tsv"
+cmp arcade/moves.tsv "$out/moves.tsv"
+cmp arcade/program.json "$out/arcade.json"
 ./rattle-sbf build kernels.rt --emit-ir -o "$out/kernels.so"
 ./rattle-sbf inspect "$out/kernels.so"
 python3 -B backend/replay.py "$out/kernels.so" "$out/evidence"

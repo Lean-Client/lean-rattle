@@ -44,6 +44,19 @@ export BENCH_IMAGE=debian:bookworm-slim
 
 The test command builds the program and checks each row three times in LiteSVM. It checks rollback, missing signatures, malformed inputs and deterministic CU. Only successful test runs publish the requested output files. A failed build can leave a previous successful artifact in place. Check the command exit status.
 
+## Two players, one update
+
+[Play Pass the Points](../arcade/README.md) on GitHub, or run the [program](examples/arcade.rt) locally. It updates two equally sized, writable, program-owned accounts. Both accounts must sign. `--accounts 2` enables signed state mode automatically.
+
+```bash
+./rattle-sbf test backend/examples/arcade.rt backend/examples/arcade.txt --accounts 2
+./rattle-sbf test backend/examples/arcade.rt arcade/moves.txt --accounts 2 --emit-ir
+```
+
+The state array contains the two snapshots in account order. The first two words belong to the sender and the next two to the recipient. Every account has its own status word. If either new status is zero, the instruction rejects both writes. The [split-status regression](tests/split.rt) tries returning a successful update for only one player at a time.
+
+In the first fixture, the instruction `[7, 5, 3]` means the players expect seven points and five points, and the sender wants to pass three. The snapshots change from `[1, 7, 1, 5]` to `[1, 4, 1, 8]`. Replaying the same instruction against that new state fails because the expected scores no longer match. A score can recur, so this check alone provides no unique transaction sequence.
+
 ## Build your own program
 
 Start with a single fixed-width instruction. This example returns a success word and the smaller of two amounts.
@@ -71,6 +84,7 @@ printf 'smaller 42 15 1 15\n' | ./rattle-sbf test smaller.rt -
 | `--module file.rt` | Supply a sibling module by filename. Repeat for each dependency. Up to 32 source files and 1 MiB total |
 | `--signer` | Require the writable result account to sign |
 | `--stateful` | Require signing and pass a snapshot of the existing account as a second argument |
+| `--accounts 2` | Use two equally sized signed accounts with a single concatenated snapshot and result |
 | `--emit-ir` | Keep both intermediate representations next to the requested output |
 | `-o file.so` | Set the output path, default `build/<source stem>.so` |
 
@@ -104,15 +118,27 @@ const ix = buildInstruction(manifest, {
 const [version, count] = decodeResult(manifest, accountData)
 ```
 
+For the arcade program use the two keys in sender-first order. The manifest specifies both signer flags. The client checks each account length separately when reading the results.
+
+```js
+import { decodeResultAccounts } from './backend/client.mjs'
+
+const pass = buildInstruction(arcadeManifest, {
+  TransactionInstruction, programId,
+  resultAccounts: [sender, recipient], args: [7n, 5n, 3n]
+})
+const scores = decodeResultAccounts(arcadeManifest, [senderData, recipientData])
+```
+
 The helper does no signing, RPC requests or program identity verification. Confirm the intended program ID, deployed bytes, account ownership and application semantics separately.
 
 ## Supported programs
 
-The [instruction ABI](ABI.md) accepts one writable, non-executable account owned by the invoked program. Instruction and output widths are each 1–64 little-endian u64 words. The first output word must be nonzero for success. Malformed layouts return `Custom(1)`. Rejected computations return `Custom(2)`. The default mode permits any caller to overwrite a matching scratch account. Use `--stateful` for the signed counter example.
+The [instruction ABI](ABI.md) accepts one or two writable, non-executable accounts owned by the invoked program. Two accounts must be distinct, equally sized and signed. Instruction and combined output widths are each 1–64 little-endian u64 words. Each output account’s first word must be nonzero for success. Malformed layouts return `Custom(1)`. Rejected computations return `Custom(2)`. The default mode permits any caller to overwrite a matching scratch account. Use `--stateful` for the signed counter example.
 
 Supported MIR includes monomorphic direct functions, booleans, unsigned 8/16/32/64/128-bit integers, 64-bit indices, flat fixed arrays, locals, conditionals, integer switches, blocks, loops and early exits. Explicit wrapping and saturating addition, subtraction and multiplication are separate from ordinary checked arithmetic. Array addresses must be rooted in local storage. The backend rejects unsupported MIR constructs. Unsupported features include signed and floating-point computation, arbitrary pointers, named structs, trait calls, recursion, allocation and general standard-library code.
 
-The current ABI does not provide multiple accounts, PDAs, account creation, token transfers, syscalls or CPI. This makes it useful for pure calculations and small signed state transitions. A production AMM needs additional account handling and an independent security review. Instruction costs, stack use and loop bounds remain program-specific.
+The current ABI does not provide arbitrary account layouts, PDAs, account creation, token transfers, syscalls or CPI. This makes it useful for pure calculations and small signed state transitions. A production AMM needs additional account handling and an independent security review. Instruction costs, stack use and loop bounds remain program-specific.
 
 ## Verification boundary
 

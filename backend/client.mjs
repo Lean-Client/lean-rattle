@@ -16,7 +16,7 @@ export function validateManifest(manifest) {
       throw new TypeError(`Invalid manifest ${key}`)
     }
   }
-  const { inputs, outputs, signer, stateful } = manifest.abi ?? {}
+  const { inputs, outputs, signer, stateful, accounts } = manifest.abi ?? {}
   for (const width of [inputs, outputs]) {
     if (!Number.isInteger(width) || width < 1 || width > 64) {
       throw new RangeError('ABI widths must be integers from 1 to 64')
@@ -25,7 +25,14 @@ export function validateManifest(manifest) {
   if (typeof signer !== 'boolean' || typeof stateful !== 'boolean' || (stateful && !signer)) {
     throw new TypeError('Invalid ABI flags. Stateful instructions require a signer')
   }
-  return Object.freeze({ inputs, outputs, signer, stateful })
+  const abi = { inputs, outputs, signer, stateful }
+  if ('accounts' in manifest.abi) {
+    if (accounts !== 2) throw new RangeError('Expected two accounts or an omitted account count')
+    if (!signer || !stateful) throw new TypeError('Two accounts require signed stateful instructions')
+    if (outputs % 2 !== 0) throw new RangeError('Two accounts require an even output width')
+    abi.accounts = accounts
+  }
+  return Object.freeze(abi)
 }
 
 function encode(width, words) {
@@ -55,6 +62,17 @@ export const decodeArgs = (manifest, bytes) => decode(validateManifest(manifest)
 export const encodeResult = (manifest, words) => encode(validateManifest(manifest).outputs, words)
 export const decodeResult = (manifest, bytes) => decode(validateManifest(manifest).outputs, bytes)
 
+// Preserve account order and reject uneven splits, even if the total matches.
+export function decodeResultAccounts(manifest, data) {
+  const { outputs, accounts = 1 } = validateManifest(manifest)
+  if (!Array.isArray(data) || data.length !== accounts) {
+    throw new RangeError(`Expected data for ${accounts} result accounts`)
+  }
+  const words = []
+  for (let i = 0; i < accounts; i++) words.push(...decode(outputs / accounts, data[i]))
+  return words
+}
+
 function publicBytes(key) {
   const bytes = key?.toBytes?.()
   if (!(bytes instanceof Uint8Array) || bytes.length !== 32) throw new TypeError('Expected a web3 PublicKey')
@@ -69,17 +87,36 @@ function publicBytes(key) {
 // const ix = buildInstruction(manifest, {
 //   TransactionInstruction, programId, resultAccount, args: [7n, 5n]
 // })
+//
+// For arcade.json use resultAccounts: [left, right], args: [7n, 5n, 3n].
+// Both accounts must sign. Each holds half of the declared output words.
 export function buildInstruction(manifest, options) {
-  const { inputs, signer } = validateManifest(manifest)
-  const { TransactionInstruction, programId, resultAccount, args } = options
+  const { inputs, signer, accounts = 1 } = validateManifest(manifest)
+  const { TransactionInstruction, programId, args } = options
   if ('signer' in options || 'isSigner' in options) throw new TypeError('Signer policy comes from the manifest')
+  let results
+  if (accounts === 2) {
+    const { resultAccounts } = options
+    if ('resultAccount' in options || !Array.isArray(resultAccounts) || resultAccounts.length !== 2) {
+      throw new TypeError('Provide resultAccounts with exactly two public keys')
+    }
+    results = [resultAccounts[0], resultAccounts[1]]
+  } else {
+    if ('resultAccounts' in options) throw new TypeError('Provide a single resultAccount')
+    results = [options.resultAccount]
+  }
   const program = publicBytes(programId)
-  const result = publicBytes(resultAccount)
-  if (program.every((byte, i) => byte === result[i])) throw new RangeError('Result account must differ from program')
+  const addresses = results.map(publicBytes)
+  for (const result of addresses) {
+    if (program.every((byte, i) => byte === result[i])) throw new RangeError('Result account must differ from program')
+  }
+  if (accounts === 2 && addresses[0].every((byte, i) => byte === addresses[1][i])) {
+    throw new RangeError('Result accounts must be distinct')
+  }
   const bytes = encode(inputs, args)
   return new TransactionInstruction({
     programId,
-    keys: [{ pubkey: resultAccount, isWritable: true, isSigner: signer }],
+    keys: results.map(pubkey => ({ pubkey, isWritable: true, isSigner: signer })),
     data: typeof Buffer === 'undefined' ? bytes : Buffer.from(bytes),
   })
 }

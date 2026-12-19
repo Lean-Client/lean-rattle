@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildInstruction, decodeArgs, decodeResult, encodeArgs, encodeResult, validateManifest } from './client.mjs'
+import { readFileSync } from 'node:fs'
+import {
+  buildInstruction, decodeArgs, decodeResult, decodeResultAccounts,
+  encodeArgs, encodeResult, validateManifest,
+} from './client.mjs'
 
 const hash = 'ab'.repeat(32)
 function manifest(abi = {}) {
@@ -69,4 +73,86 @@ test('rejects signer overrides, malformed public addresses and using the program
     { resultAccount: null }, { programId: { toBytes: () => new Uint8Array(31) } }]) {
     assert.throws(() => buildInstruction(manifest(), { ...options, ...patch }))
   }
+})
+
+const arcade = manifest({ accounts: 2, inputs: 3, outputs: 4 })
+const players = [key(2), key(3)]
+const game = {
+  TransactionInstruction: Instruction, programId: key(1),
+  resultAccounts: players, args: [7n, 5n, 3n],
+}
+
+test('two accounts require signed state, an even total width and a supported count', () => {
+  assert.deepEqual(validateManifest(manifest()), manifest().abi)
+  assert.deepEqual(validateManifest(arcade), arcade.abi)
+  for (const accounts of [0, 1, 3, -1, 2.1, '2', true, null, undefined]) {
+    assert.throws(() => validateManifest(manifest({ accounts })))
+  }
+  for (const patch of [{ signer: false }, { stateful: false }, { stateful: false, signer: false },
+    { outputs: 1 }, { outputs: 3 }, { outputs: 63 }, { outputs: 66 }]) {
+    assert.throws(() => validateManifest(manifest({ accounts: 2, ...patch })))
+  }
+  for (const outputs of [2, 4, 64]) {
+    const m = manifest({ accounts: 2, outputs })
+    const perAccount = new Uint8Array(outputs * 4)
+    assert.deepEqual(decodeResultAccounts(m, [perAccount, perAccount]), Array(outputs).fill(0n))
+  }
+})
+
+test('arcade keeps both writable signers in caller order and encodes three words', () => {
+  const ix = buildInstruction(arcade, game)
+  assert.deepEqual(ix.keys, players.map(pubkey => ({ pubkey, isWritable: true, isSigner: true })))
+  assert.deepEqual(decodeArgs(arcade, ix.data), [7n, 5n, 3n])
+  const scores = [1n, 4n, 1n, 8n]
+  const data = encodeResult(arcade, scores)
+  assert.deepEqual(decodeResult(arcade, data), scores)
+  assert.deepEqual(decodeResultAccounts(arcade, [data.subarray(0, 16), data.subarray(16)]), scores)
+  assert.deepEqual(decodeResultAccounts(manifest(), [data.subarray(16)]), [1n, 8n])
+  for (const split of [0, 8, 15, 17, 24, 32]) {
+    assert.throws(() => decodeResultAccounts(arcade, [data.subarray(0, split), data.subarray(split)]))
+  }
+  for (const invalid of [data, [data], Array(2), [data, data, data]]) {
+    assert.throws(() => decodeResultAccounts(arcade, invalid))
+  }
+})
+
+test('two distinct public keys are mandatory and neither can be the program', () => {
+  for (const resultAccounts of [null, undefined, [], [key(2)], [key(2), key(3), key(4)],
+    [key(1), key(2)], [key(2), key(1)], [key(2), key(2)], [players[0], players[0]],
+    [key(2), null], Array(2), [key(2), { toBytes: () => new Uint8Array(33) }]]) {
+    assert.throws(() => buildInstruction(arcade, { ...game, resultAccounts }))
+  }
+  for (const patch of [{ signer: false }, { isSigner: false }, { resultAccount: key(4) }]) {
+    assert.throws(() => buildInstruction(arcade, { ...game, ...patch }))
+  }
+  assert.throws(() => buildInstruction(manifest(), { ...options, resultAccounts: players }))
+})
+
+test('arcade fixture matches the two signed score updates or an all-zero rejection', () => {
+  const cases = readFileSync(new URL('./examples/arcade.txt', import.meta.url), 'utf8').trim().split(/\r?\n/)
+  const labels = new Set()
+  let successes = 0
+  for (const line of cases) {
+    const [label, ...fields] = line.split(/\s+/)
+    assert.equal(fields.length, 11, label)
+    assert.ok(!labels.has(label))
+    labels.add(label)
+    const words = fields.map(BigInt)
+    const args = words.slice(0, 3)
+    const initial = words.slice(3, 7)
+    const expected = words.slice(7)
+    const ix = buildInstruction(arcade, { ...game, args })
+    const [wantedLeft, wantedRight, amount] = decodeArgs(arcade, ix.data)
+    const encoded = encodeResult(arcade, initial)
+    const [leftVersion, left, rightVersion, right] =
+      decodeResultAccounts(arcade, [encoded.subarray(0, 16), encoded.subarray(16)])
+    const valid = leftVersion === 1n && rightVersion === 1n && left === wantedLeft && right === wantedRight &&
+      amount > 0n && left - amount >= 0n && right + amount < (1n << 64n)
+    assert.deepEqual(expected, valid ? [1n, left - amount, 1n, right + amount] : Array(4).fill(0n), label)
+    if (valid) {
+      successes++
+      assert.equal(expected[1] + expected[3], left + right, label)
+    }
+  }
+  assert.ok(successes > 0 && successes < cases.length)
 })
