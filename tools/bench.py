@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from parity import BASE, ENGINES, VECTORS, cases, verify
+from parity import BASE, BINS, ENGINES, VECTORS, cases, verify
 
 
 def driver(proc):
@@ -54,10 +54,11 @@ def measure(run, rounds, passes):
         rng.shuffle(names)
         for j, case in enumerate(names):
             # Vary engine and batch order to avoid bias from runs always going first.
-            pair = ENGINES if (r+j) % 2 == 0 else ENGINES[::-1]
+            k = (r+j) % len(ENGINES)
+            order = ENGINES[k:] + ENGINES[:k]
             sizes = (4, passes) if r % 2 == 0 else (passes, 4)
             for count in sizes:
-                for name in pair:
+                for name in order:
                     cpu, elapsed, rss = trial(run, name, case, count)
                     records.append(dict(round=r+1, op=case, engine=name, passes=count,
                                         cpu_us=cpu, wall_ns=elapsed, peak_kib=rss))
@@ -87,12 +88,16 @@ def main():
             raise RuntimeError('container did not exit normally')
     args.out.mkdir(parents=True, exist_ok=True)
     files = ['kernels.rt','main.rt','lean/Main.lean','tools/runner.c','vectors/oracle.py','vectors/generate.py']
+    files.extend(['lean/build.sh','tools/bench.sh','tools/bench.py','tools/container.sh',
+                  'tools/build-rattle.sh','tools/parity.py'])
+    if 'wide' in ENGINES:
+        files.extend(['lean/wide/build.sh','lean/wide/mul_div.c'])
     meta = dict(host=next(line.split(':')[1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines()
                           if line.startswith('model name')), kernel=platform.release(), cpu=int(os.environ['BENCH_CPU']),
                 image=os.environ['BENCH_IMAGE_ID'], compiler=(BASE/'build/compiler.sha256').read_text().strip(),
                 rounds=args.rounds, passes=args.passes, python=platform.python_version(),
-                binaries={e:dict(bytes=(BASE/'build'/(e+'-native')).stat().st_size,
-                                 sha256=digest(BASE/'build'/(e+'-native'))) for e in ENGINES},
+                binaries={e:dict(bytes=(BASE/'build'/BINS[e]).stat().st_size,
+                                 sha256=digest(BASE/'build'/BINS[e])) for e in ENGINES},
                 sources={f:digest(BASE/f) for f in files}, vectors=ledger)
     (args.out/'run.json').write_text(json.dumps(meta,indent=2)+'\n')
     with (args.out/'native.csv').open('w',newline='') as out:
@@ -102,7 +107,7 @@ def main():
     for case in cases()[:-1]:
         times=[statistics.median([x['cpu_us'] for x in samples if x['op']==case and x['engine']==e
                                   and x['passes']==args.passes]) for e in ENGINES]
-        print(f'{case}  median process CPU (µs)   Lean {times[0]:8}   Rattle {times[1]:8}')
+        print(case, 'median process CPU (µs)', dict(zip(ENGINES, times)))
 
 
 if __name__ == '__main__':

@@ -31,10 +31,10 @@ static int scratch(void) {
 
 int main(void) {
     uint32_t request[2];
-    const char *paths[] = {"/run/lean-native", "/run/rattle-native"};
+    const char *paths[] = {"/run/lean-native", "/run/rattle-native", "/run/lean-wide"};
     while (fread(request, sizeof(request), 1, stdin) == 1) {
         size_t n = request[1];
-        if (request[0] > 1 || n > sizeof(data) || fread(data, 1, n, stdin) != n) return 12;
+        if (request[0] >= sizeof(paths)/sizeof(*paths) || n > sizeof(data) || fread(data, 1, n, stdin) != n) return 12;
         int src = scratch(), dst = scratch();
         if (write(src, data, n) != (ssize_t)n || lseek(src, 0, SEEK_SET) < 0) return 13;
         uint64_t before = now();

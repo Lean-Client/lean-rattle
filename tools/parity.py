@@ -1,11 +1,15 @@
 """Check full result rows and repeated checksums via the container runner."""
 import hashlib
+import os
 from pathlib import Path
 import struct
 
 BASE = Path(__file__).resolve().parents[1]
 VECTORS = BASE / 'build/vectors'
-ENGINES = ('lean', 'rattle')
+BINS = {'lean': 'lean-native', 'rattle': 'rattle-native'}
+if os.getenv('WITH_WIDE') == '1':
+    BINS['wide'] = 'lean-wide'
+ENGINES = tuple(BINS)
 
 
 def cases():
@@ -31,5 +35,5 @@ def verify(run):
                     raise ValueError(f'{name} {case} pass count {count} first mismatch at byte {k} row {k//48}')
         ledger[case] = dict(rows=n, accepted=sum(x[0] for x in struct.iter_unpack('<6Q',target)),
                             input_sha256=hashlib.sha256(src).hexdigest(), output_sha256=hashlib.sha256(target).hexdigest())
-    print(sum(x['rows'] for x in ledger.values()), 'rows and all checksums agree for both executables', flush=True)
+    print(sum(x['rows'] for x in ledger.values()), 'rows and all checksums agree for all executables', flush=True)
     return ledger

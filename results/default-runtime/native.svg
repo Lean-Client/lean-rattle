@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="970" height="755" viewBox="0 0 970 755" role="img">
+<title>Median CPU nanoseconds per decision on Linux</title>
+<desc>Log scale, lower is faster. Exact medians and quartiles are in NATIVE.md.</desc>
+<rect width="970" height="755" rx="16" fill="#f9fafb"/>
+<text x="25" y="41" font-family="Arial, sans-serif" font-size="25" font-weight="700" fill="#1b293d" text-anchor="start">CPU time per decision</text>
+<text x="25" y="68" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#506078" text-anchor="start">Median nanoseconds  /  log scale  /  lower is faster</text>
+<rect x="713.00" y="30" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="40" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#2648ac" text-anchor="end">Lean</text>
+<path d="M788.00 29l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="40" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#805007" text-anchor="end">Lean + C</text>
+<circle cx="887.00" cy="35" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="40" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#007263" text-anchor="end">Rattle</text>
+<text x="225" y="102" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#526076" text-anchor="middle">1</text>
+<path d="M225.00 111L225.00 682" stroke="#d8dee4" stroke-width="1"/>
+<text x="331" y="102" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#526076" text-anchor="middle">10</text>
+<path d="M331.25 111L331.25 682" stroke="#d8dee4" stroke-width="1"/>
+<text x="438" y="102" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#526076" text-anchor="middle">100</text>
+<path d="M437.50 111L437.50 682" stroke="#d8dee4" stroke-width="1"/>
+<text x="544" y="102" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#526076" text-anchor="middle">1,000</text>
+<path d="M543.75 111L543.75 682" stroke="#d8dee4" stroke-width="1"/>
+<text x="650" y="102" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#526076" text-anchor="middle">10,000</text>
+<path d="M650.00 111L650.00 682" stroke="#d8dee4" stroke-width="1"/>
+<text x="25" y="128" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#536684" text-anchor="start">PROTOCOL</text>
+<text x="25" y="545" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#536684" text-anchor="start">VALIDATOR CLIENT</text>
+<text x="25" y="159" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Wallet allowance</text>
+<path d="M293.33 154L414.65 154" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="409.65" y="145" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="159" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">61.0</text>
+<path d="M413.22 152l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="159" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">59.1</text>
+<circle cx="293.33" cy="154" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="159" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">4.4</text>
+<text x="25" y="197" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Receipt claim</text>
+<path d="M326.17 192L511.12 192" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="506.12" y="183" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="197" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">493.0</text>
+<path d="M423.34 190l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="197" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">73.6</text>
+<circle cx="326.17" cy="192" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="197" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">9.0</text>
+<text x="25" y="235" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Input-fee swap</text>
+<path d="M340.62 230L536.56 230" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="531.56" y="221" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="235" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">855.8</text>
+<path d="M453.70 228l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="235" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">142.1</text>
+<circle cx="340.62" cy="230" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="235" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">12.3</text>
+<text x="25" y="273" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Output-fee swap</text>
+<path d="M342.56 268L538.26 268" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="533.26" y="259" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="273" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">887.8</text>
+<path d="M455.91 266l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="273" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">149.0</text>
+<circle cx="342.56" cy="268" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="273" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">12.8</text>
+<text x="25" y="311" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Add liquidity</text>
+<path d="M347.88 306L560.05 306" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="555.05" y="297" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="311" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">1,423.8</text>
+<path d="M454.35 304l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="311" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">144.1</text>
+<circle cx="347.88" cy="306" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="311" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">14.3</text>
+<text x="25" y="349" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Remove liquidity</text>
+<path d="M326.01 344L521.73 344" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="516.73" y="335" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="349" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">620.5</text>
+<path d="M418.83 342l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="349" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">66.7</text>
+<circle cx="326.01" cy="344" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="349" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">8.9</text>
+<text x="25" y="387" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Pump purchase</text>
+<path d="M394.83 382L531.44 382" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="526.44" y="373" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="387" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">765.9</text>
+<path d="M476.36 380l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="387" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">232.1</text>
+<circle cx="394.83" cy="382" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="387" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">39.7</text>
+<text x="25" y="425" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Fee schedule</text>
+<path d="M371.84 420L554.29 420" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="549.29" y="411" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="425" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">1,256.7</text>
+<path d="M470.85 418l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="425" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">206.0</text>
+<circle cx="371.84" cy="420" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="425" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">24.1</text>
+<text x="25" y="463" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Vesting</text>
+<path d="M302.03 458L403.56 458" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="398.56" y="449" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="463" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">47.9</text>
+<path d="M400.37 456l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="463" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">44.7</text>
+<circle cx="302.03" cy="458" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="463" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">5.3</text>
+<text x="25" y="501" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Vault coverage</text>
+<path d="M296.35 496L437.69 496" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="417.00" y="487" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="501" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">71.5</text>
+<path d="M437.69 494l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="501" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">100.4</text>
+<circle cx="296.35" cy="496" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="501" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">4.7</text>
+<text x="25" y="574" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Rent transition</text>
+<path d="M303.28 569L399.62 569" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="394.62" y="560" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="574" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">44.0</text>
+<path d="M395.90 567l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="574" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">40.6</text>
+<circle cx="303.28" cy="569" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="574" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">5.5</text>
+<text x="25" y="612" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Budget and fee</text>
+<path d="M302.77 607L413.37 607" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="400.36" y="598" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="612" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">49.8</text>
+<path d="M413.37 605l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="612" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">59.3</text>
+<circle cx="302.77" cy="607" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="612" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">5.4</text>
+<text x="25" y="650" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Leader ranking</text>
+<path d="M316.07 645L405.52 645" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="393.20" y="636" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="650" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">42.7</text>
+<path d="M405.52 643l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="650" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">50.0</text>
+<circle cx="316.07" cy="645" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="650" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">7.2</text>
+<text x="25" y="688" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#1b293d" text-anchor="start">Block capacity</text>
+<path d="M291.20 683L403.80 683" stroke="#bcc6d0" stroke-width="2"/>
+<rect x="391.34" y="674" width="10" height="10" fill="#2648ac" stroke="#fff" stroke-width="1"/>
+<text x="760" y="688" font-family="monospace" font-size="15" font-weight="600" fill="#2648ac" text-anchor="end">41.0</text>
+<path d="M403.80 681l6 6 -6 6 -6 -6z" fill="#805007" stroke="#fff" stroke-width="1"/>
+<text x="862" y="688" font-family="monospace" font-size="15" font-weight="600" fill="#805007" text-anchor="end">48.2</text>
+<circle cx="291.20" cy="683" r="5" fill="#007263" stroke="#fff" stroke-width="1"/>
+<text x="945" y="688" font-family="monospace" font-size="15" font-weight="600" fill="#007263" text-anchor="end">4.2</text>
+<path d="M25.00 706L945.00 706" stroke="#d8dee4" stroke-width="1"/>
+<text x="25" y="733" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#526076" text-anchor="start">Lean + C replaces one multiply/divide helper. The last six operations never call it.</text>
+</svg>
