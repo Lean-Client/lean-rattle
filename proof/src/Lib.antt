@@ -1,0 +1,172 @@
+-- Standalone arithmetic on natural numbers. Equality is a path between naturals.
+from Prim.Native.Nat use max, min, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+
+infix 4 ◌≡◌
+abbrev pub ◌≡◌ : ℕ → ℕ → Type 0
+a ≡ b = (i : 𝕀) → ℕ [ i = 0 ↦ a | i = 1 ↦ b ]
+
+-- Op 7. Invert a 5% fee with integer truncation.
+pub net : ℕ → ℕ
+net gross = gross - gross / 20
+
+pub grossLimit : ℕ → ℕ
+grossLimit spent = spent + spent / 19
+
+pub exactSpend : (spent : ℕ) → net (grossLimit spent) ≡ spent
+unfolding net grossLimit
+exactSpend spent = omega
+
+pub largestGross : (spent gross : ℕ) → net gross ≤ spent → gross ≤ grossLimit spent
+unfolding net grossLimit
+largestGross spent gross h = omega
+
+-- If the quote fits the net budget, clipping to the budget preserves the debit.
+pub booking : (spent budget : ℕ) → spent ≤ net budget →
+  net (min budget (grossLimit spent)) ≡ spent
+unfolding net grossLimit
+booking spent budget h = omega
+
+-- Ops 3 and 4. LP fees compounded into reserves are counted only once.
+pub compound : ℕ → ℕ → ℕ
+compound lp bps = lp * bps / 10000
+
+pub compoundBound : (lp bps : ℕ) → bps ≤ 10000 → compound lp bps ≤ lp
+unfolding compound
+compoundBound lp bps h = grind
+
+pub feeBook : (amount fee proto bps : ℕ) → proto ≤ fee → fee ≤ amount → bps ≤ 10000 →
+  amount - fee + compound (fee - proto) bps +
+    (fee - proto - compound (fee - proto) bps) + proto ≡ amount
+feeBook amount fee proto bps p q r = omega (compoundBound (fee - proto) bps r)
+
+-- Op 10. One side, independently applicable to each vault.
+pub surplus : ℕ → ℕ → ℕ → ℕ → ℕ
+surplus balance reserve owed proto = balance - (reserve + owed + proto)
+
+pub covered : (balance reserve owed proto : ℕ) → reserve + owed + proto ≤ balance →
+  surplus balance reserve owed proto + reserve + owed + proto ≡ balance
+unfolding surplus
+covered balance reserve owed proto h = omega
+
+pub overflowRejected : (balance reserve owed proto : ℕ) → balance ≤ 18446744073709551615 →
+  18446744073709551615 < reserve + owed + proto → balance < reserve + owed + proto
+overflowRejected balance reserve owed proto h k = omega
+
+-- Op 14. A valid block can accept a transaction iff all three capacities suffice.
+pub room : ℕ → ℕ → ℕ
+room used hot = min (50000000 - used) (20000000 - hot)
+
+pub fits : (used hot allocated cost bytes : ℕ) → used ≤ 50000000 →
+  hot ≤ 20000000 → allocated ≤ 50000000 →
+  cost ≤ room used hot → bytes ≤ 50000000 - allocated →
+  (used + cost ≤ 50000000) × (hot + cost ≤ 20000000) × (allocated + bytes ≤ 50000000)
+unfolding room
+fits used hot allocated cost bytes h i j k l = omega
+
+pub necessary : (used hot allocated cost bytes : ℕ) → used + cost ≤ 50000000 →
+  hot + cost ≤ 20000000 → allocated + bytes ≤ 50000000 →
+  (cost ≤ room used hot) × (bytes ≤ 50000000 - allocated)
+unfolding room
+necessary used hot allocated cost bytes h i j = omega
+
+-- Op 2. Two receipts cover the whole raise. Either allocation may be split:
+-- substitute the purchased tokens or the excess quote amount for total.
+pub share : ℕ → ℕ → ℕ → ℕ
+share paid raised total = paid * total / raised
+
+pub floorBounds : (n d : ℕ) → 0 < d → ((n / d) * d ≤ n) × (n < (n / d + 1) * d)
+floorBounds n d h = grind
+
+cancel : (x y d : ℕ) → 0 < d → x * d ≤ y * d → x ≤ y
+cancel x y d h k = grind
+
+cancelStrict : (x y d : ℕ) → x * d < y * d → x < y
+cancelStrict x y d h = grind
+
+pub splitBound : (a b total : ℕ) → 0 < a + b →
+  (share a (a + b) total + share b (a + b) total ≤ total) ×
+  (total ≤ share a (a + b) total + share b (a + b) total + 1)
+unfolding share
+splitBound a b total h =
+  let d = a + b in
+  let paid = share a d total + share b d total in
+  let ha = floorBounds (a * total) d h in
+  let hb = floorBounds (b * total) d h in
+  let bound = cancelStrict total (paid + 2) d omega in
+  (cancel paid total d h omega, omega)
+
+-- Ops 3 and 4. Effective reserves immediately across the curve alone.
+-- netIn is after any input fee. out is before any output fee.
+pub curveOut : ℕ → ℕ → ℕ → ℕ
+curveOut x y netIn = netIn * y / (x + netIn)
+
+pub curveInvariant : (x y netIn : ℕ) → 0 < x →
+  (x * y ≤ (x + netIn) * (y - curveOut x y netIn)) ×
+  ((x + netIn) * (y - curveOut x y netIn) < x * y + (x + netIn))
+unfolding curveOut
+curveInvariant x y netIn h =
+  let d = x + netIn in
+  let out = curveOut x y netIn in
+  let floor = floorBounds (netIn * y) d omega in
+  let within : out ≤ y = cancel out y d omega omega in
+  let split : d * y ≡ d * (y - out) + d * out = grind in
+  omega
+
+-- Op 1. The point-in-time limit never decreases as the raise grows.
+pub walletLimit : ℕ → ℕ → ℕ → ℕ
+walletLimit soft raised bps = max soft raised * bps / 10000
+
+pub walletMonotone : (soft a b bps : ℕ) → a ≤ b →
+  walletLimit soft a bps ≤ walletLimit soft b bps
+unfolding walletLimit
+walletMonotone soft a b bps h = grind
+
+-- Ops 5 and 6. Hold reserves and total shares fixed across the two quotes.
+pub liquiditySpread : (shares reserve supply : ℕ) → 0 < supply →
+  (shares * reserve / supply ≤ (shares * reserve + (supply - 1)) / supply) ×
+  ((shares * reserve + (supply - 1)) / supply ≤ shares * reserve / supply + 1)
+liquiditySpread shares reserve supply h =
+  let n = shares * reserve in
+  let m = n + (supply - 1) in
+  let lo = floorBounds n supply h in
+  let hi = floorBounds m supply h in
+  let lower = cancelStrict (n / supply) (m / supply + 1) supply omega in
+  let upper = cancelStrict (m / supply) (n / supply + 2) supply omega in
+  omega
+
+-- Op 8. Equivalent piecewise rate written with min and saturating subtraction.
+pub protocol : ℕ → ℕ
+protocol rate = min (rate / 2) 2500000 + (rate - 10000000) / 10
+
+pub protocolBound : (rate : ℕ) → protocol rate ≤ rate / 2
+unfolding protocol
+protocolBound rate = omega
+
+-- Op 9. Once the cliff is reached, count only completed periods.
+pub vestMonotone : (initial per periods a b : ℕ) → a ≤ b →
+  initial + per * min periods a ≤ initial + per * min periods b
+vestMonotone initial per periods a b h = grind
+
+-- Op 11. The two modeled rent thresholds fit in a 64-bit balance.
+pub rentFits : (bytes rate threshold : ℕ) → bytes ≤ 10485760 →
+  rate ≤ 4294967295 → threshold ≤ 2 →
+  (bytes + 128) * rate * threshold ≤ 18446744073709551615
+rentFits bytes rate threshold h i j = grind
+
+-- Op 12. Use the priority fee already computed by the client.
+pub charge : ℕ → ℕ → ℕ
+charge priority signatures = min 18446744073709551615 (priority + 5000 * signatures)
+
+pub chargeBound : (priority signatures : ℕ) → priority ≤ 18446744073709551615 →
+  (priority ≤ charge priority signatures) ×
+  (charge priority signatures ≤ 18446744073709551615)
+unfolding charge
+chargeBound priority signatures h = omega
+
+-- Op 13. Hold the leader reward fixed after its wrapping and cap.
+pub score : ℕ → ℕ → ℕ
+score reward cost = reward * 1000000 / (cost + 1)
+
+pub scoreOrder : (reward a b : ℕ) → a ≤ b → score reward b ≤ score reward a
+unfolding score
+scoreOrder reward a b h = grind

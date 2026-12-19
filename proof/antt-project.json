@@ -1,0 +1,4 @@
+{
+  "name": "Settlement",
+  "native-extensions": ["nat"]
+}
