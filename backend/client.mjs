@@ -88,7 +88,7 @@ function publicBytes(key) {
 //   TransactionInstruction, programId, resultAccount, args: [7n, 5n]
 // })
 //
-// For arcade.json use resultAccounts: [left, right], args: [7n, 5n, 3n].
+// For quota.json use resultAccounts: [left, right], args: [7n, 5n, 3n].
 // Both accounts must sign. Each holds half of the declared output words.
 export function buildInstruction(manifest, options) {
   const { inputs, signer, accounts = 1 } = validateManifest(manifest)

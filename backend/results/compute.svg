@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 578" width="1024" height="578" role="img">
+<title>Median Solana compute units per instruction by build</title>
+<desc>64 matched successful inputs per operation. See REPORT.md for ranges.</desc>
+<rect width="1024" height="578" rx="12" fill="#f7f9fc"/>
+<text x="28" y="39" font-family="Arial, sans-serif" font-size="25" font-weight="700" text-anchor="start" fill="#192d43">Solana compute units per instruction</text>
+<text x="28" y="66" font-family="Arial, sans-serif" font-size="17" font-weight="400" text-anchor="start" fill="#475f77">Median of 64 matched inputs per operation in LiteSVM</text>
+<text x="995" y="39" font-family="monospace" font-size="16" font-weight="600" text-anchor="end" fill="#475f77">sBPF v3</text>
+<text x="28" y="108" font-family="Arial, sans-serif" font-size="16" font-weight="600" text-anchor="start" fill="#475f77">Operation</text>
+<text x="786" y="108" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="end" fill="#395bb1">Lean</text>
+<rect x="730" y="96" width="10" height="10" rx="2" fill="#395bb1"/>
+<text x="889" y="108" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="end" fill="#9d4f1d">Rust</text>
+<rect x="833" y="96" width="10" height="10" rx="2" fill="#9d4f1d"/>
+<text x="992" y="108" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="end" fill="#007569">Rattle</text>
+<rect x="918" y="96" width="10" height="10" rx="2" fill="#007569"/>
+<text x="204.0" y="108" font-family="Arial, sans-serif" font-size="14" font-weight="400" text-anchor="middle" fill="#475f77">0</text>
+<path d="M204.0 120V550" stroke="#d8e0eb"/>
+<text x="296.0" y="108" font-family="Arial, sans-serif" font-size="14" font-weight="400" text-anchor="middle" fill="#475f77">1,000</text>
+<path d="M296.0 120V550" stroke="#d8e0eb"/>
+<text x="388.0" y="108" font-family="Arial, sans-serif" font-size="14" font-weight="400" text-anchor="middle" fill="#475f77">2,000</text>
+<path d="M388.0 120V550" stroke="#d8e0eb"/>
+<text x="480.0" y="108" font-family="Arial, sans-serif" font-size="14" font-weight="400" text-anchor="middle" fill="#475f77">3,000</text>
+<path d="M480.0 120V550" stroke="#d8e0eb"/>
+<text x="572.0" y="108" font-family="Arial, sans-serif" font-size="14" font-weight="400" text-anchor="middle" fill="#475f77">4,000</text>
+<path d="M572.0 120V550" stroke="#d8e0eb"/>
+<text x="664.0" y="108" font-family="Arial, sans-serif" font-size="14" font-weight="400" text-anchor="middle" fill="#475f77">5,000</text>
+<path d="M664.0 120V550" stroke="#d8e0eb"/>
+<path d="M28 120H996" stroke="#e0e6ee"/>
+<text x="28" y="147" font-family="Arial, sans-serif" font-size="17" font-weight="500" text-anchor="start" fill="#192d43">Add liquidity</text>
+<rect x="204" y="130" width="409.952" height="6" rx="2" fill="#395bb1"/>
+<text x="786" y="147" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#395bb1">4,456</text>
+<rect x="204" y="139" width="170.660" height="6" rx="2" fill="#9d4f1d"/>
+<text x="889" y="147" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#9d4f1d">1,855</text>
+<rect x="204" y="148" width="167.900" height="6" rx="2" fill="#007569"/>
+<text x="992" y="147" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#007569">1,825</text>
+<path d="M28 163H996" stroke="#e0e6ee"/>
+<text x="28" y="190" font-family="Arial, sans-serif" font-size="17" font-weight="500" text-anchor="start" fill="#192d43">Pump purchase</text>
+<rect x="204" y="173" width="392.564" height="6" rx="2" fill="#395bb1"/>
+<text x="786" y="190" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#395bb1">4,267</text>
+<rect x="204" y="182" width="174.432" height="6" rx="2" fill="#9d4f1d"/>
+<text x="889" y="190" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#9d4f1d">1,896</text>
+<rect x="204" y="191" width="177.606" height="6" rx="2" fill="#007569"/>
+<text x="992" y="190" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#007569">1,930.5</text>
+<path d="M28 206H996" stroke="#e0e6ee"/>
+<text x="28" y="233" font-family="Arial, sans-serif" font-size="17" font-weight="500" text-anchor="start" fill="#192d43">Input-fee swap</text>
+<rect x="204" y="216" width="232.576" height="6" rx="2" fill="#395bb1"/>
+<text x="786" y="233" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#395bb1">2,528</text>
+<rect x="204" y="225" width="103.224" height="6" rx="2" fill="#9d4f1d"/>
+<text x="889" y="233" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#9d4f1d">1,122</text>
+<rect x="204" y="234" width="105.156" height="6" rx="2" fill="#007569"/>
+<text x="992" y="233" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#007569">1,143</text>
+<path d="M28 249H996" stroke="#e0e6ee"/>
+<text x="28" y="276" font-family="Arial, sans-serif" font-size="17" font-weight="500" text-anchor="start" fill="#192d43">Receipt claim</text>
+<rect x="204" y="259" width="196.880" height="6" rx="2" fill="#395bb1"/>
+<text x="786" y="276" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#395bb1">2,140</text>
+<rect x="204" y="268" width="82.202" height="6" rx="2" fill="#9d4f1d"/>
+<text x="889" y="276" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#9d4f1d">893.5</text>
+<rect x="204" y="277" width="82.386" height="6" rx="2" fill="#007569"/>
+<text x="992" y="276" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#007569">895.5</text>
+<path d="M28 292H996" stroke="#e0e6ee"/>
+<text x="28" y="319" font-family="Arial, sans-serif" font-size="17" font-weight="500" text-anchor="start" fill="#192d43">Remove liquidity</text>
+<rect x="204" y="302" width="194.764" height="6" rx="2" fill="#395bb1"/>
+<text x="786" y="319" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#395bb1">2,117</text>
+<rect x="204" y="311" width="86.848" height="6" rx="2" fill="#9d4f1d"/>
+<text x="889" y="319" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#9d4f1d">944</text>
+<rect x="204" y="320" width="86.388" height="6" rx="2" fill="#007569"/>
+<text x="992" y="319" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#007569">939</text>
+<path d="M28 335H996" stroke="#e0e6ee"/>
+<text x="28" y="362" font-family="Arial, sans-serif" font-size="17" font-weight="500" text-anchor="start" fill="#192d43">Output-fee swap</text>
+<rect x="204" y="345" width="188.324" height="6" rx="2" fill="#395bb1"/>
+<text x="786" y="362" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#395bb1">2,047</text>
+<rect x="204" y="354" width="102.212" height="6" rx="2" fill="#9d4f1d"/>
+<text x="889" y="362" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#9d4f1d">1,111</text>
+<rect x="204" y="363" width="105.064" height="6" rx="2" fill="#007569"/>
+<text x="992" y="362" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#007569">1,142</text>
+<path d="M28 378H996" stroke="#e0e6ee"/>
+<text x="28" y="405" font-family="Arial, sans-serif" font-size="17" font-weight="500" text-anchor="start" fill="#192d43">Fee schedule</text>
+<rect x="204" y="388" width="21.068" height="6" rx="2" fill="#395bb1"/>
+<text x="786" y="405" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#395bb1">229</text>
+<rect x="204" y="397" width="33.580" height="6" rx="2" fill="#9d4f1d"/>
+<text x="889" y="405" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#9d4f1d">365</text>
+<rect x="204" y="406" width="38.548" height="6" rx="2" fill="#007569"/>
+<text x="992" y="405" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#007569">419</text>
+<path d="M28 421H996" stroke="#e0e6ee"/>
+<text x="28" y="448" font-family="Arial, sans-serif" font-size="17" font-weight="500" text-anchor="start" fill="#192d43">Wallet allowance</text>
+<rect x="204" y="431" width="12.236" height="6" rx="2" fill="#395bb1"/>
+<text x="786" y="448" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#395bb1">133</text>
+<rect x="204" y="440" width="25.116" height="6" rx="2" fill="#9d4f1d"/>
+<text x="889" y="448" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#9d4f1d">273</text>
+<rect x="204" y="449" width="24.840" height="6" rx="2" fill="#007569"/>
+<text x="992" y="448" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#007569">270</text>
+<path d="M28 464H996" stroke="#e0e6ee"/>
+<text x="28" y="491" font-family="Arial, sans-serif" font-size="17" font-weight="500" text-anchor="start" fill="#192d43">Vesting</text>
+<rect x="204" y="474" width="8.096" height="6" rx="2" fill="#395bb1"/>
+<text x="786" y="491" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#395bb1">88</text>
+<rect x="204" y="483" width="13.892" height="6" rx="2" fill="#9d4f1d"/>
+<text x="889" y="491" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#9d4f1d">151</text>
+<rect x="204" y="492" width="15.456" height="6" rx="2" fill="#007569"/>
+<text x="992" y="491" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#007569">168</text>
+<path d="M28 507H996" stroke="#e0e6ee"/>
+<text x="28" y="534" font-family="Arial, sans-serif" font-size="17" font-weight="500" text-anchor="start" fill="#192d43">Vault coverage</text>
+<rect x="204" y="517" width="6.532" height="6" rx="2" fill="#395bb1"/>
+<text x="786" y="534" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#395bb1">71</text>
+<rect x="204" y="526" width="12.052" height="6" rx="2" fill="#9d4f1d"/>
+<text x="889" y="534" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#9d4f1d">131</text>
+<rect x="204" y="535" width="13.064" height="6" rx="2" fill="#007569"/>
+<text x="992" y="534" font-family="monospace" font-size="17" font-weight="600" text-anchor="end" fill="#007569">142</text>
+</svg>

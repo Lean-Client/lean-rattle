@@ -1,0 +1,13 @@
+// Reallocate a fixed quota between two signed, program-owned accounts.
+// Each stores [version, available units]. The caller supplies both expected
+// values and the amount. Reject stale requests before staging either write.
+pub fn run(v: [u64; 3], state: [u64; 4]) -> [u64; 4] {
+    let source = state[1];
+    let destination = state[3];
+    let amount = v[2];
+    if state[0] != 1 || state[2] != 1 { return [0; 4]; }
+    if source != v[0] || destination != v[1] { return [0; 4]; }
+    if amount == 0 || amount > source { return [0; 4]; }
+    if amount > 18446744073709551615u64 - destination { return [0; 4]; }
+    [1, source - amount, 1, destination + amount]
+}

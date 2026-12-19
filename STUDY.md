@@ -1,16 +1,16 @@
-[Home](README.md) · [Play](arcade/README.md) · [Try the quiz](arcade/benchmarks.md)
+[Overview](README.md) · [Compiler](backend/README.md) · [Reproduction guide](REPLAY.md)
 
 # Lean × Rattle on Solana — the case study
 
-We ported 14 decisions from **Lean AMM v2**, **Fair Launch** and the **Lean Solana validator client** to Rattle. We measured what happens on a CPU, checked the results against the original client and tested which parts can run on Solana today.
+We ported 14 decisions from **Lean AMM v2**, **Fair Launch** and the **Lean Solana validator client** to Rattle. We measured the compiled programs on a host CPU and in LiteSVM. For the four validator calculations, we also replayed the inputs against the pinned Bank and Leader modules.
 
 [Rattle compiler](backend/README.md) · [Three-way sBPF results](backend/results/REPORT.md) · [Native measurements](results/NATIVE.md) · [Validator checks](validator/README.md) · [Solana compute units](sbf/RESULTS.md) · [Proofs](proof/README.md) · [Replay](REPLAY.md)
 
-**The most useful finding is how much one arithmetic helper matters.** An input-fee swap took 876 ns in our native Lean implementation, 148 ns after replacing one Lean helper with checked 128-bit C arithmetic, and 12.3 ns in Rattle. For an application that already uses Lean, profiling wide arithmetic is a practical first step before considering a rewrite.
+**One arithmetic helper accounted for much of the cost in the native Lean swap.** Replacing `mulDiv` with a checked 128-bit C implementation reduced median CPU time from 876.07 to 147.86 ns per input-fee swap, an 83% reduction. The same change had little effect on the wallet allowance calculation, which went from 58.42 to 58.96 ns. The effect depends on the operands and how often the operation calls the helper.
 
 ## Compile Rattle programs for Solana
 
-The new [experimental Solana backend](backend/README.md) takes Rattle's typed MIR through LLVM to produce a native sBPF v3 program. Our 18,104-byte ELF passed all 18,432 portable cases in LiteSVM. The [signed counter](backend/examples/counter.rt) demonstrates state updates. The [quote example](backend/examples/quote.rt) imports the AMM module and exposes only swaps.
+The [experimental Solana backend](backend/README.md) takes Rattle's typed MIR through LLVM to produce a native sBPF v3 program. Our 18,104-byte ELF passed all 18,432 portable cases in LiteSVM. The [signed counter](backend/examples/counter.rt) demonstrates state updates. The [quote example](backend/examples/quote.rt) imports the AMM module and exposes only swaps.
 
 After [setup](backend/README.md#setup), run these commands from the repository root.
 
@@ -32,6 +32,45 @@ This out-of-tree compiler supports a subset of Rattle with one writable account 
 
 Read the [Rattle code](kernels.rt), [native Lean code](lean/Main.lean) and [Python reference](vectors/oracle.py) side by side. The [protocol](PROTOCOL.md) defines each input, output and rejection. These extracted calculations leave account authorization, token movement, consensus and networking to their original systems.
 
+## An input-fee swap from source to bytecode
+
+The [second quote fixture](backend/examples/quote.txt#L2) uses reserves from the [recorded router test](vectors/test_oracle.py#L8-L22). Opcode 3 selects an input fee. All quantities below are integer base units. The two sides use different assets.
+
+The [Rattle implementation](kernels.rt#L51-L81) first adds the virtual reserves, then rounds the fee up. The protocol portion is part of that total. Compounding is disabled in this fixture.
+
+```text
+effective input reserve    5,174,829,672 + 86,482,952,088 = 91,657,781,760
+effective output reserve   943,541,840,472,176 + 0 = 943,541,840,472,176
+total fee                  ceil(10,000,000 × 500,000 / 1,000,000,000) = 5,000
+curve input                10,000,000 − 5,000 = 9,995,000
+output                     floor(9,995,000 × 943,541,840,472,176
+                                 / (91,657,781,760 + 9,995,000)) = 102,879,125,346
+```
+
+The curve uses effective reserves for pricing. The returned balances track real reserves. The six output words are the success flag, output amount, new input reserve, new output reserve, LP accrual and protocol accrual.
+
+```text
+[1, 102879125346, 5184824672, 943438961346830, 2500, 2500]
+```
+
+The [Lean implementation](lean/Main.lean#L68-L94) follows the same rounding rules. For a separate check, the [Python reference](vectors/oracle.py) computes the remaining effective reserve with a ceiling division.
+
+### Inspect the generated program
+
+```bash
+./rattle-sbf test backend/examples/quote.rt backend/examples/quote.txt --module kernels.rt --emit-ir
+./rattle-sbf inspect build/quote.so
+```
+
+| File | What to inspect |
+|---|---|
+| `build/quote.mir` | The binary, typed function bodies emitted by the Rattle frontend. [Format](backend/FORMAT.md) |
+| `build/quote.ll` | The generated LLVM IR. Look for `udiv i128` in the widened arithmetic and the branch to `reject` when a guard fails. [Lowering](backend/lower.py) |
+| `build/quote.so` | The linked sBPF v3 program loaded by the [local VM](backend/vm/README.md). |
+| `build/quote.json` | The input and output widths, signer policy and digests of the source, module, intermediate files and ELF. |
+
+The [quote entrypoint](backend/examples/quote.rt) accepts only opcodes 3 and 4. Its compute cost differs from the full 14-operation program used in the comparison. Both consume prepared reserve values, without discovery, token movement or a pool account write.
+
 ## Validator client
 
 The [direct replay](validator/README.md) compiled 37 modules from the pinned client and exercised its actual Bank and Leader definitions. All **4,619 selected rows** agreed with the reference, including every timed validator row and 523 boundary cases. The native implementations independently matched the same expected bytes.
@@ -51,7 +90,7 @@ These timings use precomputed counts and already looked-up balances. The origina
 
 All three executables matched the independent reference on **18,432 rows**. The [fixtures](vectors/README.md) include 14,336 timed rows and 4,096 untimed cases, of which 2,209 reject. Full outputs are checked before timing. The timed batches check a checksum on every run.
 
-* **Measurement.** Each point is the median child CPU time per decision over nine batches of 524,288 decisions on one logical CPU. Each batch reads and decodes 1,024 rows once, rotates them for 512 passes and writes one checksum. The processes include startup, dispatch and shutdown. The working set fits in cache. This favors repeated computations over single requests.
+* **Measurement.** Each point is the median child CPU time per decision over nine batches of 524,288 decisions on one logical CPU. Each batch reads and decodes 1,024 rows once, rotates them for 512 passes and writes one checksum. The processes include startup, dispatch and shutdown. Each batch repeatedly scans the same 1,024 rows. This experiment measures repeated computations with startup spread across the batch.
 * **Representation.** Native Lean uses `UInt64` with `Nat` intermediates, records and `Option` results. Rattle uses fixed arrays and `u128` intermediates. The [Lean + C control](lean/wide/README.md) keeps the Lean driver and result representation. It replaces only `mulDiv`. On liquidity deposits the median fell from 1,472 to 125 ns. On wallet allowance it stayed near 59 ns.
 * **Variation.** Rattle took less CPU in all 14 workloads in each of the three runs. The differences include data layout, allocation, runtime startup and generated code. The final six workloads never call the replaced helper. Variation between the two Lean builds there illustrates the noise in short workloads. For example, the budget calculation’s Lean interquartile range was 51–97 ns. Treat small differences cautiously.
 * **Size.** Native Linux ELF sizes were 5,503,048 bytes for Lean, 5,502,648 for Lean + C and 71,856 for Rattle. Those sizes include different runtime and linking choices. Solana deployment sizes are measured separately.
@@ -60,7 +99,7 @@ All three executables matched the independent reference on **18,432 rows**. The 
 
 ## What can run on Solana?
 
-There are three independent build paths. Lean uses **lean-svm** on the original protocol arithmetic. Solana’s **rustc** compiles the shared [kernels.rt](kernels.rt) file through a [Rust adapter](sbf/adapter.rs). The new **Rattle MIR** path uses Rattle’s own frontend and our [LLVM backend](backend/lower.py), with no Rust translation of the source. All three passed 1,840 paired LiteSVM cases including 552 expected rejections.
+There are three independent build paths. Lean uses **lean-svm** on the original protocol arithmetic. Solana’s **rustc** compiles the shared [kernels.rt](kernels.rt) file through a [Rust adapter](sbf/adapter.rs). The new **Rattle MIR** path uses Rattle’s own frontend and our [LLVM backend](backend/lower.py), with no Rust translation of the source. All three passed 1,840 paired LiteSVM cases including 552 expected rejections. The [comparison](backend/BENCHMARK.md) reuses the recorded Lean and Rust observations and runs the Rattle ELF on matching inputs. The paired and portable suites overlap.
 
 | Isolated instruction | Lean via lean-svm | Shared source via rustc | Rattle MIR via LLVM |
 |---|---:|---:|---:|
@@ -71,7 +110,7 @@ There are three independent build paths. Lean uses **lean-svm** on the original 
 | Vault coverage | 71 CU | 131 CU | 142 CU |
 | Complete test program size | 13,576 bytes | 14,392 bytes | 18,104 bytes |
 
-Each median uses 64 successful inputs per operation. Rattle used fewer median CU than Lean on six of ten comparable operations and fewer than the shared Rust path on three. The Rattle ELF checks strict arithmetic and includes all four validator operations in addition to the ten economic calculations. The other programs include ten operations. All figures include the entry wrapper and exclude token transfers and cross-program calls.
+Each median uses 64 successful inputs per operation. Rattle used fewer median CU than Lean on six of ten comparable operations and fewer than the shared Rust path on three. Among all three paths, the lowest median came from Lean on four operations, Rust on four and Rattle on two. The Rattle ELF checks strict arithmetic and includes all four validator operations in addition to the ten economic calculations. The other programs include ten operations. All figures include the entry wrapper and exclude token transfers and cross-program calls.
 
 [Three-way results and ranges](backend/results/REPORT.md) · [Raw VM comparison](backend/results/comparison.tsv) · [Rattle replay](backend/BENCHMARK.md) · [Lean and Rust replay](sbf/README.md)
 

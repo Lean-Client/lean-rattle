@@ -18,13 +18,13 @@ Set `accounts=2` together with `signer=True` and `stateful=True`. The caller sup
 
 The kernel still receives `void @rt_main(ptr %out, ptr %in, ptr %state)`. The private snapshot concatenates both accounts in instruction order. Return the two replacements in that same order, each beginning with its own status word. The wrapper checks words 0 and `outputs / 2` before writing either account. Both must be nonzero. A zero in either position returns `Custom(2)` with both accounts unchanged.
 
-[Arcade co-op](examples/arcade.rt) uses `abi.emit(3, 4, signer=True, stateful=True, accounts=2)`. The players sign to move fictional arcade points. The first [fixture](examples/arcade.txt) has an instruction of `[7, 5, 3]`, meaning the two expected scores are 7 and 5 and the gift is 3 points. The kernel receives a snapshot of `[1, 7, 1, 5]` and returns `[1, 4, 1, 8]`. Repeating this instruction against the new scores fails the expected-score check. Each fixture contains a label, three instruction words, four snapshot words and four expected result words. These examples move no tokens.
+[Quota reallocation](examples/quota.rt) uses `abi.emit(3, 4, signer=True, stateful=True, accounts=2)`. Both accounts sign. The first [fixture](examples/quota.txt#L1) supplies `[7, 5, 3]` for the expected balances and amount. The kernel receives `[1, 7, 1, 5]` and returns `[1, 4, 1, 8]`. Repeating this instruction against the new state fails the balance check. Each fixture includes a label, three instruction words, four snapshot words and four expected result words.
 
 ## Byte offsets
 
 Let `D = 8 * outputs / accounts` be the data size of one account in bytes. Let `I = 8 * inputs` be the instruction size. One account record spans `S = 88 + D + 10,240 + 8` bytes. The loader reserves 10,240 bytes for account growth and eight for the rent epoch after each account's data. Whole words require no extra alignment padding.
 
-The account count is a u64 at offset 0 and must equal `accounts`. In the table, `A = 8 + index * S` starts a record at zero-based account `index`. The instruction length is at `L = 8 + accounts * S`. The last two columns show byte offsets for the single-account benchmark and the paired arcade example.
+The account count is a u64 at offset 0 and must equal `accounts`. In the table, `A = 8 + index * S` starts a record at zero-based account `index`. The instruction length is at `L = 8 + accounts * S`. The last two columns show byte offsets for the single-account benchmark and the paired quota example.
 
 | Field | Offset | Check | 10 → 6 | 3 → 4 paired |
 |---|---|---|---:|---:|

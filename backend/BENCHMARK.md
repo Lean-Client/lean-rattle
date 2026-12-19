@@ -15,6 +15,10 @@ cat build/backend-replay/REPORT.md
 
 [replay.py](replay.py) writes results after both suites pass. Use a fresh output directory to distinguish a new run from earlier results. Preserve `comparison.tsv` and `REPORT.md` for review. The larger `full.tsv` is a local diagnostic file. The report records byte sizes and SHA-256 digests of the ELF and both tables. It omits machine paths and timestamps.
 
+## Reproduce the chart
+
+The [compute unit chart](results/compute.svg) uses the median of 64 matched successful samples per instruction from the [published comparison](results/comparison.tsv). Run `python3 -B backend/chart.py --check` from the repository root to verify the figure against the table. Omit `--check` to regenerate it. The script uses the Python standard library.
+
 ## Evidence
 
 | Suite | Source of truth | Output |

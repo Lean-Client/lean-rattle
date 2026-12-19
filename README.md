@@ -1,64 +1,49 @@
-![Lean × Rattle on Solana](arcade/assets/header.svg)
+# Lean × Rattle on Solana
 
-<p align="center">
-  <a href="arcade/README.md"><img width="27%" src="arcade/assets/play.svg" alt="Play Pass the Points"></a>
-  &nbsp;
-  <a href="arcade/benchmarks.md"><img width="27%" src="arcade/assets/quiz.svg" alt="Take the compute quiz"></a>
-  &nbsp;
-  <a href="backend/README.md"><img width="27%" src="arcade/assets/build.svg" alt="Build a Solana program"></a>
-</p>
+An experimental **Rattle compiler for Solana** and a reproducible comparison of Lean, Rust and Rattle. The compiler reads Rattle’s typed intermediate representation, lowers it to LLVM IR and links a native sBPF v3 program.
 
-**Can you get a snake and a robot to split 12 points evenly in two moves?** [Play on GitHub](arcade/README.md). No install or wallet required.
+[Compiler setup](backend/README.md#setup) · [Case study](STUDY.md) · [Benchmark data](backend/results/REPORT.md) · [Validator client](validator/README.md) · [Formal proofs](proof/README.md)
 
-Underneath the game is an experimental compiler. We built a [Solana backend for Rattle](backend/README.md), ported 14 calculations from Lean and ran both languages on the same inputs. The game uses a real Rattle program that updates two Solana accounts together.
+## Native speed and on-chain cost
 
-[Case study](STUDY.md) · [Solana results](backend/results/REPORT.md) · [CPU charts](results/NATIVE.md) · [Validator replay](validator/README.md) · [19 proofs](proof/README.md)
+The Rattle implementation had the lowest median CPU time on all [14 native workloads](results/NATIVE.md). In Solana’s local VM, the lowest median compute cost varied by instruction. Lean led on four, Rust on four and Rattle on two.
 
-## Pick a challenge
+[![Median compute units for ten instructions across Lean, Rust and Rattle](backend/results/compute.svg)](backend/results/REPORT.md)
 
-| Time | Try it | What to look for |
-|---|---|---|
-| 30 sec | [Pass the Points](arcade/README.md) | Byte has seven. Nibble has five. You can only pass two or three. |
-| 2 min | [Guess the compute cost](arcade/benchmarks.md) | Which compiler wins the most head-to-head rounds? Make four guesses, then reveal the results. |
-| 3 min | [Break a move](arcade/guide.md#what-if-only-one-account-approves) | See what happens when a program tries to update just one of two accounts. |
-| 5 min | [Follow one swap](kernels.rt#L51-L81) | Compare the [Lean implementation](lean/Main.lean#L68-L94) with the [captured quotes](backend/examples/quote.txt). |
-| 10 min | [Build a signed counter](backend/README.md#signed-counter) | Compile Rattle into sBPF and exercise it locally in LiteSVM, once the tools are installed. |
+The clearest example is **vault coverage**. On the host CPU, the Rattle calculation took 4.66 ns per decision and Lean took 72.84 ns. In LiteSVM, the corresponding instruction cost 142 compute units in Rattle and 71 in Lean.
 
-## A proof you can do in your head
+The chart uses 64 matched successful inputs per instruction. These isolated measurements include the program wrappers and exclude token transfers and cross-program calls. The Rattle build also includes four validator calculations and additional runtime checks. [View the ranges](backend/results/REPORT.md) or [inspect each sample](backend/results/comparison.tsv).
 
-Two friends split **11 indivisible tokens** in a 2:1 ratio. Each rounds their own share down. How many tokens go unclaimed? Could you ever lose two this way?
+## Trace an AMM quote
 
-<details>
-<summary>Show the answer and both machine-checked proofs</summary>
+The [quote program](backend/examples/quote.rt) imports the shared AMM module and supports swaps with fees charged on either the input or the output. Its input-fee path computes the fee before applying the constant-product formula. The [recorded input](backend/examples/quote.txt#L2) demonstrates how that affects the result.
 
-The friends get **7 and 3**, leaving one token. Each rounding loses less than one token, so the two losses add up to less than two. The leftover is an integer. It can only be zero or one.
+| Step | Result in base units |
+|---|---:|
+| Input amount | 10,000,000 |
+| Fee at 5 basis points | 5,000 |
+| Amount applied to the curve | 9,995,000 |
+| Output amount | 102,879,125,346 |
 
-The same argument applies to any two receipts that cover the entire positive raise. Read the theorem in [Lean](proof/Settlement.lean#L77) and [AnTT](proof/src/Lib.antt#L86), or follow the [proof replay](proof/README.md). These are mathematical models. Proving the compiled program implements them is still open.
+The fee splits evenly between LPs and the protocol in this example. The input and output assets have different units. [Follow the calculation](STUDY.md#an-input-fee-swap-from-source-to-bytecode) through the reserve updates, emitted code and local VM test.
 
-</details>
-
-## A swap in three builds
-
-The input-fee swap used the following median compute units across the same 64 successful inputs. Lower is cheaper for that instruction.
-
-| Lean via lean-svm | Shared source via Rust | Rattle MIR via LLVM |
-|---:|---:|---:|
-| 2,528 CU | 1,122 CU | 1,143 CU |
-
-The result changes with the workload. On vault coverage, Lean used **71 CU** and Rattle used **142 CU**. The Rattle program also includes four validator calculations and extra runtime checks. [Compare every operation and its range](backend/results/REPORT.md) or [inspect the raw runs](backend/results/comparison.tsv).
-
-## Build it
-
-The compiler reads Rattle’s typed intermediate representation, emits LLVM IR and links a native Solana sBPF v3 ELF. After [setting up the pinned tools](backend/README.md#setup), try the game’s program.
+After [setting up the pinned toolchain](backend/README.md#setup), compile and replay the quote fixtures locally.
 
 ```bash
 ./rattle-sbf doctor
-./rattle-sbf test backend/examples/arcade.rt arcade/moves.txt --accounts 2
-./rattle-sbf inspect build/arcade.so
+./rattle-sbf test backend/examples/quote.rt backend/examples/quote.txt --module kernels.rt --emit-ir
+./rattle-sbf inspect build/quote.so
 ```
 
-The [game program](backend/examples/arcade.rt) is **1,384 bytes** compiled. All [24 board moves](arcade/moves.tsv) used **104 CU** each in our local VM. You can also [download the offline game](https://github.com/Lean-Client/lean-rattle/raw/refs/heads/main/arcade/play.html) for keyboard controls and a move history.
+## What the evidence covers
 
-**Experimental scope.** The backend handles a subset of Rattle and one or two writable accounts. CPI, token transfers and a proof of compiler correctness remain open. The tests run locally. No funds or live cluster are needed.
+| Area | Evidence |
+|---|---|
+| [Solana backend](backend/README.md) | The 18,104-byte study program matched the reference on 18,432 inputs, including 2,209 expected rejections. |
+| [Atomic account updates](backend/README.md#atomic-quota-reallocation) | A signed two-account example checks stale state, overflow and rollback when only one result succeeds. |
+| [Lean validator client](validator/README.md) | The original Bank and Leader definitions matched 4,619 selected inputs for rent, budgets, ranking and block admission. |
+| [Lean and AnTT](proof/README.md) | Both proof assistants check 19 arithmetic statements, including fee conservation and bounds on rounding. |
 
-[Read the full study](STUDY.md) · [Reproduce the results](REPLAY.md) · [See compiler limitations](backend/README.md#supported-programs)
+The compiler supports a subset of Rattle with one writable account or two signed state accounts. The proofs cover mathematical models. Compiler correctness, CPI and token transfers remain outside the current scope. All experiments run offline once dependencies are installed.
+
+[Reproduce the CPU runs](REPLAY.md) · [Replay the Solana measurements](backend/BENCHMARK.md) · [Review the ABI](backend/ABI.md) · [Read the limitations](backend/README.md#supported-programs)

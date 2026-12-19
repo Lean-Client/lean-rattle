@@ -26,12 +26,12 @@ Stateful mode requires `--signer`. Insert the previous account contents between 
 
 ## Two signed accounts
 
-The [arcade example](../examples/arcade.rt) assigns each player a separate writable, program-owned account. Both players sign the update.
+The [quota example](../examples/quota.rt) updates two writable, program-owned accounts. Both must sign.
 
 ```sh
-backend/vm/run.sh build/arcade.so 3 4 --signer --stateful --accounts 2 < backend/examples/arcade.txt
+backend/vm/run.sh build/quota.so 3 4 --signer --stateful --accounts 2 < backend/examples/quota.txt
 ```
 
-M is the total output width across the two accounts and must be even. The first M/2 prior words seed the first account, followed by M/2 words for the second account. Expected outputs use the same order. In `co-op 7 5 3 1 7 1 5 1 4 1 8` the players start with states `[1, 7]` and `[1, 5]`. The three instruction words request a gift of three points. The expected states are `[1, 4]` and `[1, 8]`.
+M is the total output width across the two accounts and must be even. The first M/2 prior words seed the first account, followed by M/2 words for the second account. Expected outputs use the same order. In `reallocate 7 5 3 1 7 1 5 1 4 1 8` the accounts start with states `[1, 7]` and `[1, 5]`. The three instruction words request a reallocation of three units. The expected states are `[1, 4]` and `[1, 8]`.
 
-Success requires both output halves to start with a nonzero word. Use M zeros to expect rejection with code 2. Every attempt checks both accounts, including exact rollback after rejection. The harness also retries each row twice, omitting each player's signature in turn. Each omission must return code 1 and preserve both accounts. The separate layout checks include passing the same account twice and changing the owner, length or writability of either account.
+Success requires both output halves to start with a nonzero word. Use M zeros to expect rejection with code 2. Every attempt checks both accounts, including exact rollback after rejection. The harness also retries each row twice, omitting each account’s signature in turn. Each omission must return code 1 and preserve both accounts. The separate layout checks include passing the same account twice and changing the owner, length or writability of either account.

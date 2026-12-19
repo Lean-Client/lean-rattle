@@ -44,18 +44,17 @@ export BENCH_IMAGE=debian:bookworm-slim
 
 The test command builds the program and checks each row three times in LiteSVM. It checks rollback, missing signatures, malformed inputs and deterministic CU. Only successful test runs publish the requested output files. A failed build can leave a previous successful artifact in place. Check the command exit status.
 
-## Two players, one update
+## Atomic quota reallocation
 
-[Play Pass the Points](../arcade/README.md) on GitHub, or run the [program](examples/arcade.rt) locally. It updates two equally sized, writable, program-owned accounts. Both accounts must sign. `--accounts 2` enables signed state mode automatically.
+The [quota example](examples/quota.rt) reallocates capacity between two equally sized, program-owned accounts. Each account stores a version and its available units. Both accounts must sign. The `--accounts 2` flag enables signed state mode automatically.
 
 ```bash
-./rattle-sbf test backend/examples/arcade.rt backend/examples/arcade.txt --accounts 2
-./rattle-sbf test backend/examples/arcade.rt arcade/moves.txt --accounts 2 --emit-ir
+./rattle-sbf test backend/examples/quota.rt backend/examples/quota.txt --accounts 2 --emit-ir
 ```
 
-The state array contains the two snapshots in account order. The first two words belong to the sender and the next two to the recipient. Every account has its own status word. If either new status is zero, the instruction rejects both writes. The [split-status regression](tests/split.rt) tries returning a successful update for only one player at a time.
+The [first fixture](examples/quota.txt#L1) reallocates three units. The instruction `[7, 5, 3]` specifies the expected source and destination balances followed by the amount. The combined state changes from `[1, 7, 1, 5]` to `[1, 4, 1, 8]`. The total stays at twelve. A request carrying the old values would now fail. Balances can recur, so this check alone does not enforce a unique transaction sequence.
 
-In the first fixture, the instruction `[7, 5, 3]` means the players expect seven points and five points, and the sender wants to pass three. The snapshots change from `[1, 7, 1, 5]` to `[1, 4, 1, 8]`. Replaying the same instruction against that new state fails because the expected scores no longer match. A score can recur, so this check alone provides no unique transaction sequence.
+The wrapper checks both status words before writing either account. The [split-status regression](tests/split.rt) checks both one-sided failures. The [VM runner](vm/README.md) verifies unchanged account data and metadata on rejection, including attempts without each signature.
 
 ## Build your own program
 
@@ -118,16 +117,16 @@ const ix = buildInstruction(manifest, {
 const [version, count] = decodeResult(manifest, accountData)
 ```
 
-For the arcade program use the two keys in sender-first order. The manifest specifies both signer flags. The client checks each account length separately when reading the results.
+For quota reallocation, supply the source first and the destination second. The manifest specifies both signer flags. The client checks each account length separately when reading the results.
 
 ```js
 import { decodeResultAccounts } from './backend/client.mjs'
 
-const pass = buildInstruction(arcadeManifest, {
+const reallocate = buildInstruction(quotaManifest, {
   TransactionInstruction, programId,
   resultAccounts: [sender, recipient], args: [7n, 5n, 3n]
 })
-const scores = decodeResultAccounts(arcadeManifest, [senderData, recipientData])
+const balances = decodeResultAccounts(quotaManifest, [senderData, recipientData])
 ```
 
 The helper does no signing, RPC requests or program identity verification. Confirm the intended program ID, deployed bytes, account ownership and application semantics separately.

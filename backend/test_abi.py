@@ -37,7 +37,7 @@ class AbiTests(unittest.TestCase):
                 abi.emit(2, odd, signer=True, stateful=True, accounts=2)
 
     def test_two_account_guards(self):
-        # Arcade has two 16-byte states and 24 bytes of instruction data.
+        # The quota example has two 16-byte states and 24 bytes of instruction data.
         ir = abi.emit(3, 4, signer=True, stateful=True, accounts=2)
         guards = [
             ("count", 0, 64, 2),
